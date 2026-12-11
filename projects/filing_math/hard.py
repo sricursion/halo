@@ -9,19 +9,25 @@ on the page, so the whole release is the context and each question has one answe
 from __future__ import annotations
 
 import argparse
+import calendar
 import json
 import random
 import re
+from datetime import date
 from collections import defaultdict
 from pathlib import Path
 
 from families import (CAPEX, GROSS, NET_INCOME, OPERATING, OPERATING_CASH, REVENUE, PageIndex, _find, _implied_period,
-                      _item, _page_value, _printed, _SCALE, _SHARES_EXCEPT, _SHARES_IN, _span, at, plain_period)
+                      _item, _months_before, _page_value, _printed, _SCALE, _SHARES_EXCEPT, _SHARES_IN, _span, at, label_key,
+                      plain_period)
 from make_items import column_pairs, pct_change
 
 PRETAX = re.compile(r"(income|earnings|\(loss\) income|income \(loss\)) before (provision for )?(income )?tax(es)?", re.I)
 TAX = re.compile(r"(provision for|\(provision for\)|benefit from|\(benefit from\) provision for) income taxes|"
                  r"income tax(es)? (expense|provision)|income tax expense \(benefit\)", re.I)
+DERIVE = ("A period the release does not print may still follow from it: a longer printed period minus a "
+          "shorter printed one ending on the same date.")
+_SEQUENTIAL = re.compile(r"sequential|prior quarter|previous quarter|linked quarter|preceding quarter", re.I)
 FCF = ("free cash flow, defined as {cash} minus the cash spent on {capex} (the absolute value of that line, so "
        "spending lowers free cash flow)")
 
@@ -123,6 +129,7 @@ def chains(ix: PageIndex) -> list[dict]:
                 f"{lbl['pretax']}) change from {pb} to {pa}?")
     out += _per_share_growth(ix, rows, fcf)
     out += _implied_chains(ix, rows, lbl)
+    out += _traps(ix, rows, lbl)
     for pa, pb in _periods(ix):
         a, b = _values(ix, rows, pa), _values(ix, rows, pb)
         ra, rb = a.get("revenue"), b.get("revenue")
@@ -135,6 +142,52 @@ def chains(ix: PageIndex) -> list[dict]:
                 f"What was the 'rule of 40' score {at(pa)}, that is the percentage change in {lbl['revenue']} from {pb} "
                 f"to {pa} plus the free cash flow margin {at(pa)} ({fcf}, as a percentage of {lbl['revenue']})?")
     return out
+
+
+def _interval(period: str | None) -> tuple[int, int] | None:
+    """(end month index, length in months) of a period named in months; None otherwise."""
+    sp = _span(period)
+    return (sp[2].year * 12 + sp[2].month, sp[1]) if sp and sp[0] == "months" else None
+
+
+def _derivable(target: tuple[int, int], printed: set) -> bool:
+    """The target is printed, or one printed period minus another inside it leaves exactly the target."""
+    if target in printed:
+        return True
+    for ea, la in printed:
+        for eb, lb in printed:
+            if lb < la and ((ea - la == eb - lb and (ea, la - lb) == target) or (ea == eb and (ea - lb, la - lb) == target)):
+                return True
+    return False
+
+
+def _traps(ix: PageIndex, rows: dict, lbl: dict) -> list[dict]:
+    """Questions that look answerable but are not: a margin or growth rate for a quarter that no printed period, and
+    no difference of two printed periods, yields. Gold is 'none'."""
+    out, text = [], ix.page["markdown"]
+    prose = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("|"))
+    if "revenue" in rows and not _SEQUENTIAL.search(prose):
+        printed = {_interval(p) for t in ix.tables for p in ix.periods[id(t)]} - {None}
+        quarters = {}
+        for ea, la in sorted(printed):
+            end = _months_before(_month_end(ea), 3) if la in (9, 12) else None
+            if end is None or _printed(text, end) or _derivable((ea - 3, 3), printed):
+                continue
+            quarters[ea - 3] = f"the three months ended {end:%B} {end.day}, {end.year}"
+            for k, metric in (("operating", "operating margin"), ("gross", "gross margin"), ("net", "net margin")):
+                if k in rows:
+                    out.append({"type": "trap_quarter", "question": f"{DERIVE} What was the {metric} ({lbl[k]} as a "
+                                f"percentage of {lbl['revenue']}) in {quarters[ea - 3]}?"})
+        for e, phrase in quarters.items():
+            if e - 12 in quarters:
+                out.append({"type": "trap_quarter_growth", "question": f"{DERIVE} By what percentage did "
+                            f"{lbl['revenue']} change from {quarters[e - 12]} to {phrase}?"})
+    return list({q["question"]: q for q in out}.values())
+
+
+def _month_end(index: int) -> date:
+    y, m = divmod(index - 1, 12)
+    return date(y, m + 1, calendar.monthrange(y, m + 1)[1])
 
 
 def _implied_chains(ix: PageIndex, rows: dict, lbl: dict) -> list[dict]:
@@ -164,15 +217,13 @@ def _implied_chains(ix: PageIndex, rows: dict, lbl: dict) -> list[dict]:
             for k, metric in (("operating", "operating margin"), ("gross", "gross margin"), ("net", "net margin")):
                 if k in a and k in b:
                     out.append({"type": "implied_margin_bps", "decimals": 0, "answer": (a[k] / ra - b[k] / rb) * 1e4,
-                                "question": f"The release does not print {phrase} or {prior}; each equals a longer "
-                                            f"period it prints minus a shorter one ending on the same date. By how many "
+                                "question": f"{DERIVE} By how many "
                                             f"basis points did the {metric} ({lbl[k]} as a percentage of "
                                             f"{lbl['revenue']}) change from {prior} to {phrase}?"})
             for k in ("revenue", "gross", "operating", "net"):
                 if a.get(k, 0) > 0 and b.get(k, 0) > 0 and abs(pct_change(a[k], b[k])) <= 300:
                     out.append({"type": "implied_growth", "decimals": 1, "answer": pct_change(a[k], b[k]),
-                                "question": f"The release does not print {phrase} or {prior}; each equals a longer "
-                                            f"period it prints minus a shorter one ending on the same date. By what "
+                                "question": f"{DERIVE} By what "
                                             f"percentage did {lbl[k]} change from {prior} to {phrase}?"})
     return out
 
@@ -228,7 +279,7 @@ def main() -> None:
         if not page.get("ok") or len(page["markdown"]) > args.max_doc_chars:
             continue
         ix = PageIndex(page)
-        qs = [q for q in chains(ix) if q["answer"] == q["answer"]]
+        qs = [q for q in chains(ix) if q.get("answer", 0) == q.get("answer", 0)]  # drop NaN gold
         rng.shuffle(qs)
         for q in qs[:args.per_page]:
             items.append(_item(page, ix, "document", None, {**q, "family": "chain"}))
