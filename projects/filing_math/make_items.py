@@ -25,33 +25,33 @@ def _name(row: Row, rows: list[Row]) -> str:
     return f"{row.label} (under {row.section})" if len(same) > 1 and row.section else row.label
 
 
-def _pct(a: float, b: float) -> float:
+def pct_change(a: float, b: float) -> float:
     return (a - b) / abs(b) * 100.0
 
 
-def _decimals(*cells: str) -> int:
+def printed_decimals(*cells: str) -> int:
     """The most decimal places printed in the cells, so an exact difference or sum keeps its precision."""
     return max((len(m.group(1)) for c in cells for m in [re.search(r"\.(\d+)", c)] if m), default=0)
 
 
-_MONTHS = {m: i for i, m in enumerate(["january", "february", "march", "april", "may", "june", "july", "august",
+MONTHS = {m: i for i, m in enumerate(["january", "february", "march", "april", "may", "june", "july", "august",
                                        "september", "october", "november", "december"], 1)}
 _DATE = re.compile(r"(?:([A-Za-z]+)\.?\s+(\d{1,2}),?\s+)?((?:19|20)\d\d)")
 
 
-def _date_key(label: str) -> tuple[tuple[int, int, int] | None, str]:
+def date_key(label: str) -> tuple[tuple[int, int, int] | None, str]:
     """(date, rest): the column's date as (year, month, day), and the label with the date removed."""
     m = _DATE.search(label)
     if not m:
         return None, label
-    month = _MONTHS.get((m.group(1) or "").lower(), 12 if not m.group(1) else 0)
+    month = MONTHS.get((m.group(1) or "").lower(), 12 if not m.group(1) else 0)
     date = (int(m.group(3)), month, int(m.group(2) or 31))
     return date, re.sub(r"\s+", " ", (label[:m.start()] + label[m.end():])).strip().lower()
 
 
 def column_pairs(columns: list[str]) -> list[tuple[int, int]]:
     """(later, earlier) column pairs that differ only by date: same period length, same currency."""
-    keys = [_date_key(c) for c in columns]
+    keys = [date_key(c) for c in columns]
     pairs = []
     for i, (di, ri) in enumerate(keys):
         for j, (dj, rj) in enumerate(keys):
@@ -77,12 +77,12 @@ def questions(table: Table, rng: random.Random, per_table: int) -> list[dict]:
         for a, b in pairs:
             va, vb = r.values[a], r.values[b]
             ca, cb = cols[a], cols[b]
-            if va is not None and vb is not None and va > 0 and vb > 0 and abs(_pct(va, vb)) <= 500:
+            if va is not None and vb is not None and va > 0 and vb > 0 and abs(pct_change(va, vb)) <= 500:
                 add("pct_change", f"What was the percentage change in {name} from the {cb} to the {ca}?",
-                    _pct(va, vb), 2, 0.001)
+                    pct_change(va, vb), 2, 0.001)
             if va is not None and vb is not None and va != vb:
                 add("difference", f"What was {name} in the {ca} minus {name} in the {cb}, in the units of the table?",
-                    va - vb, _decimals(r.cells[a], r.cells[b]), 0.0)
+                    va - vb, printed_decimals(r.cells[a], r.cells[b]), 0.0)
         if table.unit in ("thousands", "billions"):
             c = rng.randrange(n)
             if r.values[c] not in (None, 0):
@@ -107,7 +107,7 @@ def questions(table: Table, rng: random.Random, per_table: int) -> list[dict]:
         c = rng.randrange(n)
         add("sum", f"What is the sum of {_name(r1, table.rows)} and {_name(r2, table.rows)} in the "
             f"{cols[c]}, in the units of the table?", r1.values[c] + r2.values[c],
-            _decimals(r1.cells[c], r2.cells[c]), 0.0)
+            printed_decimals(r1.cells[c], r2.cells[c]), 0.0)
     rng.shuffle(out)
     return out[:per_table]
 

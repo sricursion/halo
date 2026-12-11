@@ -1,6 +1,7 @@
 """Find and fetch fresh filing pages: Tavily search for URLs, Firecrawl scrape to markdown, every call in a usage ledger.
 
     python projects/filing_math/sources.py search --queries queries.txt --start_date 2026-01-05 --out urls.jsonl
+    python projects/filing_math/sources.py select --urls urls.jsonl --per_issuer 3 --out picked.jsonl
     python projects/filing_math/sources.py fetch --urls urls.jsonl --out pages/ --limit 20
 
 Keys come from TAVILY_API_KEY and FIRECRAWL_API_KEY; the ledger path from FILING_MATH_LEDGER.
@@ -12,6 +13,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import threading
 import time
 import urllib.error
@@ -78,14 +80,44 @@ def cmd_search(args) -> None:
     print(f"{len(rows)} unique URLs from {len(queries)} queries")
 
 
+_RESULTS_URL = re.compile(r"result|earnings|reports", re.I)
+_NOT_RESULTS = re.compile(r"date-of|to-report|to-release|will-report|conference-call|webcast|/subject/|schedule|"
+                          r"to-announce|to-host|preliminary|dividend", re.I)
+_ISSUER = re.compile(r"^(.+?)\s+(?:reports|announces|posts|delivers|reported|releases)\b", re.I)
+
+
+def issuer_name(title: str) -> str:
+    """A rough issuer name from a release title, used only to spread the fetch over companies."""
+    m = _ISSUER.match(title or "")
+    name = (m.group(1) if m else title or "").lower()
+    name = re.sub(r"\b(inc|corp|corporation|company|co|ltd|plc|holdings?|group|n\.?v|s\.?a)\b\.?", " ", name)
+    return re.sub(r"[^a-z0-9]+", " ", name).strip()
+
+
+def cmd_select(args) -> None:
+    rows = [json.loads(line) for p in args.urls for line in Path(p).read_text(encoding="utf-8").splitlines()
+            if line.strip()]
+    rows = [r for r in rows if _RESULTS_URL.search(r["url"]) and not _NOT_RESULTS.search(r["url"])]
+    by_issuer: dict[str, list[dict]] = {}
+    for r in {r["url"]: r for r in rows}.values():
+        by_issuer.setdefault(issuer_name(r.get("title", "")), []).append(r)
+    picked = [r for group in by_issuer.values() for r in group[:args.per_issuer]][:args.limit or None]
+    Path(args.out).write_text("\n".join(json.dumps(r) for r in picked) + "\n", encoding="utf-8")
+    print(f"{len(picked)} URLs from {len(by_issuer)} issuers")
+
+
 def cmd_fetch(args) -> None:
-    urls = [json.loads(line)["url"] for line in Path(args.urls).read_text(encoding="utf-8").splitlines() if line.strip()]
+    hits = {row["url"]: row for row in (json.loads(line) for line in
+                                         Path(args.urls).read_text(encoding="utf-8").splitlines() if line.strip())}
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    todo = [u for u in urls if not (out / (hashlib.sha1(u.encode()).hexdigest() + ".json")).exists()]
+    todo = [u for u in hits if not (out / (hashlib.sha1(u.encode()).hexdigest() + ".json")).exists()]
     todo = todo[:args.limit] if args.limit else todo
     with ThreadPoolExecutor(args.workers) as pool:
         for page in pool.map(firecrawl_scrape, todo):
+            hit = hits[page["url"]]
+            page["published"] = page.get("published") or hit.get("published")
+            page["title"] = page.get("title") or hit.get("title")
             (out / (hashlib.sha1(page["url"].encode()).hexdigest() + ".json")).write_text(
                 json.dumps(page), encoding="utf-8")
     print(f"fetched {len(todo)} pages into {out}")
@@ -99,13 +131,18 @@ def main() -> None:
     s.add_argument("--start_date", default="2026-01-05", help="after the model's knowledge cutoff")
     s.add_argument("--max_results", type=int, default=20)
     s.add_argument("--out", required=True)
+    c = sub.add_parser("select")
+    c.add_argument("--urls", nargs="+", required=True)
+    c.add_argument("--per_issuer", type=int, default=3)
+    c.add_argument("--limit", type=int, default=0)
+    c.add_argument("--out", required=True)
     f = sub.add_parser("fetch")
     f.add_argument("--urls", required=True)
     f.add_argument("--out", required=True)
     f.add_argument("--limit", type=int, default=0)
     f.add_argument("--workers", type=int, default=4)
     args = p.parse_args()
-    {"search": cmd_search, "fetch": cmd_fetch}[args.cmd](args)
+    {"search": cmd_search, "select": cmd_select, "fetch": cmd_fetch}[args.cmd](args)
 
 
 if __name__ == "__main__":

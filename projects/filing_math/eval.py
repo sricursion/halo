@@ -20,9 +20,11 @@ from pathlib import Path
 import torch
 from transformers import AutoModelForImageTextToText, AutoTokenizer
 
-from grading import extract_answer, is_correct, user_prompt
+from grading import ABSTAIN, extract_answer, is_correct, user_prompt
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+REVISION = "1297fd7dfeac4598948a5d15886968435c81c2b7"
+MAX_NEW_TOKENS = {"low": 2048, "medium": 4096, "high": 8192}
 TEMPLATE = REPO_ROOT / "jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja"
 _FINAL = re.compile(r"to=user<\|message\|>(.*?)(?:<\|eot\|>|<\|eom\|>|<\|end\|>|$)", re.S)
 
@@ -46,15 +48,27 @@ def final_text(generated: str) -> str:
     return hits[-1].strip() if hits else generated.strip()
 
 
-def generate_hf(args, prompts: list[str], seed: int) -> list[str]:
+def _batches(lengths: list[int], max_new: int, batch_size: int, max_batch_tokens: int) -> list[list[int]]:
+    """Indices grouped by prompt length so that no batch holds more than max_batch_tokens prompt-plus-new tokens."""
+    order = sorted(range(len(lengths)), key=lambda i: lengths[i])
+    batches, cur = [], []
+    for i in order:
+        if cur and (len(cur) == batch_size or (len(cur) + 1) * (lengths[i] + max_new) > max_batch_tokens):
+            batches.append(cur)
+            cur = []
+        cur.append(i)
+    return batches + ([cur] if cur else [])
+
+
+def generate_hf(args, prompts: list[str], seed: int) -> list[dict]:
+    """One dict per prompt: decoded text up to the end-of-turn token, generated token count, and whether the cap hit."""
     tokenizer = args.tokenizer
     model = args.hf_model
     eot = tokenizer.convert_tokens_to_ids("<|eot|>")
-    order = sorted(range(len(prompts)), key=lambda i: len(prompts[i]))
-    out: list[str] = [""] * len(prompts)
+    lengths = [len(tokenizer(p, add_special_tokens=False)["input_ids"]) for p in prompts]
+    out: list[dict] = [{}] * len(prompts)
     torch.manual_seed(seed)
-    for start in range(0, len(order), args.batch_size):
-        idx = order[start:start + args.batch_size]
+    for idx in _batches(lengths, args.max_new_tokens, args.batch_size, args.max_batch_tokens):
         enc = tokenizer([prompts[i] for i in idx], return_tensors="pt", padding=True, add_special_tokens=False)
         enc = {k: v.to(model.device) for k, v in enc.items()}
         with torch.no_grad():
@@ -63,24 +77,29 @@ def generate_hf(args, prompts: list[str], seed: int) -> list[str]:
                 temperature=args.temperature or None, top_p=args.top_p if args.temperature > 0 else None,
                 eos_token_id=eot, pad_token_id=tokenizer.pad_token_id,
             )
-        new = gen[:, enc["input_ids"].shape[1]:]
-        for i, row in zip(idx, new):
-            out[i] = tokenizer.decode(row, skip_special_tokens=False)
+        for i, row in zip(idx, gen[:, enc["input_ids"].shape[1]:].tolist()):
+            n = row.index(eot) + 1 if eot in row else len(row)
+            out[i] = {"text": tokenizer.decode(row[:n], skip_special_tokens=False), "tokens": n,
+                      "hit_cap": eot not in row, "prompt_tokens": lengths[i]}
     return out
 
 
-def generate_openai(args, prompts: list[str], seed: int) -> list[str]:
+def generate_openai(args, prompts: list[str], seed: int) -> list[dict]:
     from concurrent.futures import ThreadPoolExecutor  # noqa: PLC0415 - only the development backend needs it
     import urllib.request  # noqa: PLC0415
 
-    def one(prompt: str) -> str:
-        body = {"model": args.served_name or args.model, "prompt": prompt, "max_tokens": args.max_new_tokens,
+    def one(prompt: str) -> dict:
+        ids = args.tokenizer(prompt, add_special_tokens=False)["input_ids"]  # the same tokens the hf backend feeds
+        body = {"model": args.served_name or args.model, "prompt": ids, "max_tokens": args.max_new_tokens,
                 "temperature": args.temperature, "top_p": args.top_p, "seed": seed,
                 "skip_special_tokens": False, "stop": ["<|eot|>"]}
         req = urllib.request.Request(args.base_url.rstrip("/") + "/completions", data=json.dumps(body).encode(),
                                      headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=600) as r:
-            return json.loads(r.read())["choices"][0]["text"]
+        with urllib.request.urlopen(req, timeout=1800) as r:
+            resp = json.loads(r.read())
+        choice, usage = resp["choices"][0], resp.get("usage", {})
+        return {"text": choice["text"], "tokens": usage.get("completion_tokens"),
+                "hit_cap": choice.get("finish_reason") == "length", "prompt_tokens": usage.get("prompt_tokens")}
 
     with ThreadPoolExecutor(args.concurrency) as pool:
         return list(pool.map(one, prompts))
@@ -89,22 +108,24 @@ def generate_openai(args, prompts: list[str], seed: int) -> list[str]:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--model", required=True)
-    p.add_argument("--revision", default=None)
+    p.add_argument("--revision", default=REVISION)
     p.add_argument("--adapter", default=None, help="LoRA adapter to score instead of the base model")
     p.add_argument("--data", required=True)
     p.add_argument("--limit", type=int, default=0)
     p.add_argument("--seeds", default="0,1,2")
     p.add_argument("--reasoning_effort", default="low", choices=["low", "medium", "high"])
-    p.add_argument("--max_new_tokens", type=int, default=2048)
+    p.add_argument("--max_new_tokens", type=int, default=None, help=f"default per effort: {MAX_NEW_TOKENS}")
     p.add_argument("--temperature", type=float, default=0.6)
     p.add_argument("--top_p", type=float, default=0.95)
     p.add_argument("--batch_size", type=int, default=16)
+    p.add_argument("--max_batch_tokens", type=int, default=200_000, help="prompt plus new tokens held per batch")
     p.add_argument("--backend", default="hf", choices=["hf", "openai"])
     p.add_argument("--base_url", default="http://127.0.0.1:8000/v1")
     p.add_argument("--served_name", default=None)
     p.add_argument("--concurrency", type=int, default=64)
     p.add_argument("--out", required=True, help="directory for scores.json and predictions")
     args = p.parse_args()
+    args.max_new_tokens = args.max_new_tokens or MAX_NEW_TOKENS[args.reasoning_effort]
 
     items = load_items(args.data, args.limit)
     args.tokenizer = AutoTokenizer.from_pretrained(args.model, revision=args.revision)
@@ -123,28 +144,40 @@ def main() -> None:
 
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
-    per_seed, by_type = {}, defaultdict(list)
+    per_seed, by_type, gen_tokens, capped, abstain = {}, defaultdict(list), [], [], defaultdict(int)
     for seed in [int(s) for s in args.seeds.split(",")]:
         t0 = time.time()
-        texts = generate(args, prompts, seed)
+        gens = generate(args, prompts, seed)
         rows = []
-        for it, text in zip(items, texts):
-            reply = final_text(text)
+        for it, g in zip(items, gens):
+            reply = final_text(g["text"])
+            truncated = bool(g["hit_cap"]) or not _FINAL.search(g["text"])
             pred = extract_answer(reply)
             ok = is_correct(pred, it)
             by_type[it.get("type", "all")].append(ok)
-            rows.append({"id": it["id"], "type": it.get("type"), "gold": it["answer"], "pred": pred, "correct": ok,
-                         "chars": len(text), "reply": reply[-400:]})
+            gen_tokens.append(g["tokens"] or 0)
+            capped.append(truncated)
+            unanswerable = it.get("answerable") is False
+            abstain["unanswerable"] += unanswerable
+            abstain["abstained"] += pred == ABSTAIN
+            abstain["abstained_correctly"] += unanswerable and pred == ABSTAIN
+            rows.append({"id": it["id"], "type": it.get("type"), "gold": it.get("answer"), "pred": pred, "correct": ok,
+                         "gen_tokens": g["tokens"], "prompt_tokens": g["prompt_tokens"], "truncated": truncated,
+                         "reply": reply[-400:]})
         per_seed[seed] = sum(r["correct"] for r in rows) / len(rows)
         (out_dir / f"predictions_seed{seed}.jsonl").write_text(
             "\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
-        print(f"seed {seed}: accuracy {per_seed[seed]:.4f} on {len(rows)} items in {time.time() - t0:.0f} s", flush=True)
+        print(f"seed {seed}: accuracy {per_seed[seed]:.4f} on {len(rows)} items in {time.time() - t0:.0f} s, "
+              f"truncated {sum(r['truncated'] for r in rows)}", flush=True)
     accs = list(per_seed.values())
-    scores = {"model": args.model, "adapter": args.adapter, "data": args.data, "items": len(items),
-              "reasoning_effort": args.reasoning_effort, "max_new_tokens": args.max_new_tokens,
+    scores = {"model": args.model, "revision": args.revision, "adapter": args.adapter, "data": args.data,
+              "items": len(items), "reasoning_effort": args.reasoning_effort, "max_new_tokens": args.max_new_tokens,
               "temperature": args.temperature, "per_seed": per_seed, "mean": statistics.mean(accs),
               "stdev": statistics.stdev(accs) if len(accs) > 1 else 0.0,
-              "by_type": {k: sum(v) / len(v) for k, v in sorted(by_type.items())}}
+              "by_type": {k: sum(v) / len(v) for k, v in sorted(by_type.items())},
+              "mean_gen_tokens": statistics.mean(gen_tokens), "truncation_rate": sum(capped) / len(capped),
+              "abstain_recall": abstain["abstained_correctly"] / abstain["unanswerable"] if abstain["unanswerable"] else None,
+              "abstain_precision": abstain["abstained_correctly"] / abstain["abstained"] if abstain["abstained"] else None}
     (out_dir / "scores.json").write_text(json.dumps(scores, indent=2), encoding="utf-8")
     print(json.dumps(scores, indent=2))
 

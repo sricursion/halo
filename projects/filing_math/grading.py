@@ -1,28 +1,36 @@
-"""Prompt text, answer parsing and grading shared by item generation, training data and the scorer."""
+"""Prompt text, answer parsing and grading shared by item generation, training data and the scorer.
+
+Grading rule for our items: the answer is correct when it lies within half a unit of the requested precision (plus
+0.01 unit, so both neighbours count when the gold sits on a rounding boundary), and an unanswerable item is correct
+only with 'Answer: none'. FinQA items keep FinQA's own rule: relative tolerance, with 0.123 and 12.3 both accepted.
+"""
 
 from __future__ import annotations
 
 import math
 import re
 
+ABSTAIN = "none"
 INSTRUCTION = (
     "Work it out, then end your reply with one final line in the form 'Answer: <number>'. "
     "Write the number only, with no units, currency signs or thousands separators. "
     "Give a percentage as a percent number (12.5 means 12.5%) and a basis-point change in basis points. "
     "Round to {decimals} decimal places."
 )
+ABSTAIN_INSTRUCTION = " If the document does not contain what the question needs, end with the line 'Answer: none'."
 
 
 def user_prompt(item: dict) -> str:
-    """The user turn for one item: context, table, question and the answer instruction."""
+    """The user turn for one item: the document or table with its context, the question and the instruction."""
     parts = []
     if item.get("context"):
         parts.append(item["context"].strip())
-    parts.append(item["table"].strip())
+    parts.append((item.get("document") or item["table"]).strip())
     if item.get("post_context"):
         parts.append(item["post_context"].strip())
     parts.append("Question: " + item["question"].strip())
-    parts.append(INSTRUCTION.format(decimals=item.get("decimals", 2)))
+    instruction = INSTRUCTION.format(decimals=item.get("decimals", 2))
+    parts.append(instruction + (ABSTAIN_INSTRUCTION if item.get("allow_abstain") else ""))
     return "\n\n".join(parts)
 
 
@@ -33,7 +41,7 @@ def parse_number(text: str) -> float | None:
     """Read a number written the way filings write it: commas, $, %, unicode minus, (123) for negative."""
     if text is None:
         return None
-    t = text.strip().replace("−", "-").replace("–", "-").replace(" ", " ")
+    t = text.strip().replace("−", "-").replace("–", "-").replace(" ", " ")
     m = _NUM.search(t)
     if not m:
         return None
@@ -50,25 +58,27 @@ def parse_number(text: str) -> float | None:
 
 
 _ANSWER = re.compile(r"answer\s*[:=]\s*\**\s*([^\n]*)", re.I)
+_NONE = re.compile(r"^\W*(none|n/?a)\b", re.I)
 
 
-def extract_answer(reply: str) -> float | None:
-    """The number on the last 'Answer:' line of the reply."""
+def extract_answer(reply: str) -> float | str | None:
+    """The last 'Answer:' line of the reply: a number, ABSTAIN for 'none', or None when there is no answer."""
     hits = _ANSWER.findall(reply or "")
     if not hits:
         return None
+    if _NONE.match(hits[-1]):
+        return ABSTAIN
     return parse_number(hits[-1])
 
 
-def is_correct(pred: float | None, item: dict) -> bool:
-    """Within half a unit of the requested rounding, or within the item's relative tolerance."""
-    if pred is None or not math.isfinite(pred):
+def is_correct(pred: float | str | None, item: dict) -> bool:
+    if item.get("answerable") is False:
+        return pred == ABSTAIN
+    if not isinstance(pred, float) or not math.isfinite(pred):
         return False
     gold = float(item["answer"])
-    decimals = int(item.get("decimals", 2))
-    abs_tol = 0.5 * 10 ** (-decimals) + 1e-9
-    rel_tol = float(item.get("rel_tol", 0.005))
-    candidates = [pred]
-    if item.get("scale_lenient"):  # FinQA mixes 0.123 and 12.3 for percentages
-        candidates += [pred / 100.0, pred * 100.0]
-    return any(abs(c - gold) <= max(abs_tol, rel_tol * abs(gold)) for c in candidates)
+    unit = 10.0 ** (-int(item.get("decimals", 2)))
+    if "rel_tol" in item:  # FinQA's rule
+        candidates = [pred, pred / 100.0, pred * 100.0] if item.get("scale_lenient") else [pred]
+        return any(abs(c - gold) <= max(0.5 * unit, float(item["rel_tol"]) * abs(gold)) for c in candidates)
+    return abs(pred - gold) <= 0.51 * unit + 1e-9

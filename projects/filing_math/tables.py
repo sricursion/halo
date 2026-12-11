@@ -58,7 +58,7 @@ def _close_paren(cell: str) -> str:
     return cell + ")" if re.fullmatch(r"\$?\s*\(\s*\$?\s*[\d.,]+", cell) else cell
 
 
-def _cells(line: str) -> list[str]:
+def table_cells(line: str) -> list[str]:
     return [_close_paren(_clean(c)) for c in line.strip().strip("|").split("|")]
 
 
@@ -75,7 +75,7 @@ def _is_date_or_year(cell: str) -> bool:
 
 
 def parse_table(block: str) -> Table | None:
-    raw = [_cells(l) for l in block.strip().splitlines() if not _SEPARATOR.match(l.strip())]
+    raw = [table_cells(l) for l in block.strip().splitlines() if not _SEPARATOR.match(l.strip())]
     raw = [r for r in raw if any(r)]
     data_idx = [i for i, r in enumerate(raw) if r[0] and sum(_value(c) is not None for c in r[1:]) >= 1
                 and not any(_is_date_or_year(c) for c in r[1:] if c)]
