@@ -19,6 +19,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import torch
+from huggingface_hub import hf_hub_download
 from transformers import AutoModelForImageTextToText, AutoTokenizer
 
 from grading import ABSTAIN, extract_answer, is_correct, user_prompt
@@ -31,6 +32,10 @@ _FINAL = re.compile(r"to=user<\|message\|>(.*?)(?:<\|eot\|>|<\|eom\|>|<\|end\|>|
 
 
 def load_items(path: str, limit: int) -> list[dict]:
+    """Items from a local JSONL file, or from a public dataset file named hf://<owner>/<dataset>/<path in repo>."""
+    if path.startswith("hf://"):
+        owner, name, file = path[5:].split("/", 2)
+        path = hf_hub_download(f"{owner}/{name}", file, repo_type="dataset")
     rows = [json.loads(line) for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()]
     return rows[:limit] if limit else rows
 
@@ -131,6 +136,7 @@ def main() -> None:
     p.add_argument("--api_key_env", default=None, help="environment variable holding a bearer key for a hosted endpoint")
     p.add_argument("--concurrency", type=int, default=64)
     p.add_argument("--system_prompt", default=None, help="optional system turn, for a prompted baseline")
+    p.add_argument("--save_text", action="store_true", help="keep each full generation, reasoning included, in predictions")
     p.add_argument("--out", required=True, help="directory for scores.json and predictions")
     args = p.parse_args()
     args.max_new_tokens = args.max_new_tokens or MAX_NEW_TOKENS[args.reasoning_effort]
@@ -171,7 +177,7 @@ def main() -> None:
             abstain["abstained_correctly"] += unanswerable and pred == ABSTAIN
             rows.append({"id": it["id"], "type": it.get("type"), "gold": it.get("answer"), "pred": pred, "correct": ok,
                          "gen_tokens": g["tokens"], "prompt_tokens": g["prompt_tokens"], "truncated": truncated,
-                         "seconds": g.get("seconds"), "reply": reply[-400:]})
+                         "seconds": g.get("seconds"), "reply": reply[-400:], **({"text": g["text"]} if args.save_text else {})})
         per_seed[seed] = sum(r["correct"] for r in rows) / len(rows)
         (out_dir / f"predictions_seed{seed}.jsonl").write_text(
             "\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")

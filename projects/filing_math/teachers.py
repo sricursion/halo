@@ -37,11 +37,23 @@ SYSTEM = (
     "table. Finish with the final line 'Answer: <number>'."
 )
 
+EXPLICIT = (
+    "You are a careful financial analyst. Read the release exactly as printed: a value in parentheses is negative, a "
+    "dash means zero, and the caption or header states the units. Work step by step and show every calculation in "
+    "full: name each value you use with its row and period; write each subtraction and each division with its numbers "
+    "and its result to at least six significant figures; multiply by 100 or 10,000 only where the question asks for a "
+    "percentage or basis points, and round once, at the end, to the precision asked. If the release does not contain "
+    "what the question needs, say which figure is missing and end with 'Answer: none'. Finish with the final line "
+    "'Answer: <number>'."
+)
+STYLES = {"short": SYSTEM, "explicit": EXPLICIT}
 
-def chat(platform: str, model: str, prompt: str, max_tokens: int, temperature: float, reasoning: str = "") -> dict:
+
+def chat(platform: str, model: str, prompt: str, max_tokens: int, temperature: float, reasoning: str = "",
+         system: str = SYSTEM) -> dict:
     base, key_var = PLATFORMS[platform]
     body = {"model": model, "max_tokens": max_tokens, "temperature": temperature,
-            "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}]}
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]}
     if reasoning:
         body["reasoning_effort"] = reasoning
     if platform == "openai":  # OpenAI's reasoning models take max_completion_tokens and only the default temperature
@@ -67,11 +79,11 @@ def chat(platform: str, model: str, prompt: str, max_tokens: int, temperature: f
     raise RuntimeError("unreachable")
 
 
-def solve(job: tuple[dict, str, str, int, float, str]) -> dict:
-    item, platform, model, max_tokens, temperature, reasoning = job
+def solve(job: tuple[dict, str, str, int, float, str, str]) -> dict:
+    item, platform, model, max_tokens, temperature, reasoning, style = job
     t0 = time.time()
     try:
-        resp = chat(platform, model, user_prompt(item), max_tokens, temperature, reasoning)
+        resp = chat(platform, model, user_prompt(item), max_tokens, temperature, reasoning, STYLES[style])
     except Exception as e:  # one failed call must not stop the batch; it is recorded and dropped
         record(platform, "chat", model=model, ok=False, error=type(e).__name__, status=getattr(e, "code", None))
         return {"id": item["id"], "teacher": f"{platform}:{model}", "ok": False}
@@ -97,6 +109,7 @@ def main() -> None:
     p.add_argument("--max_tokens", type=int, default=4096)
     p.add_argument("--temperature", type=float, default=0.6)
     p.add_argument("--reasoning_effort", default="", help="sent as reasoning_effort (OpenAI, Mistral-hosted models)")
+    p.add_argument("--style", default="short", choices=list(STYLES), help="system prompt: short steps or every step written out")
     p.add_argument("--workers", type=int, default=16)
     p.add_argument("--out", required=True)
     p.add_argument("--resume", action="store_true", help="skip items that already have an answered row in --out")
@@ -108,7 +121,7 @@ def main() -> None:
                                       if line.strip()) if r["ok"]}
         items = [it for it in items if it["id"] not in answered]
     platform, model = args.teacher.split(":", 1)
-    jobs = [(it, platform, model, args.max_tokens, args.temperature, args.reasoning_effort)
+    jobs = [(it, platform, model, args.max_tokens, args.temperature, args.reasoning_effort, args.style)
             for it in items for _ in range(args.samples)]
     with ThreadPoolExecutor(args.workers) as pool, Path(args.out).open("a", encoding="utf-8") as out:
         results = []

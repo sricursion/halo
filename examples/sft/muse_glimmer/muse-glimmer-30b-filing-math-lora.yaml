@@ -1,0 +1,56 @@
+# SFT — Muse Glimmer 30B LoRA on filing arithmetic: multi-step questions over 2026 earnings releases, one B200.
+# Rows hold teacher traces verified against code-computed gold, each with its drawn reasoning_effort
+# (low, low, low, medium, high), so a retrain replays the same rows: projects/filing_math/build_sft.py.
+# Launch: PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python scripts/training/sft.py <this config>
+
+# --- Model ---
+model_name_or_path: meta-models/Muse-Glimmer-30B
+model_revision: 1297fd7dfeac4598948a5d15886968435c81c2b7
+use_liger_kernel: false
+
+# --- Dataset ---
+dataset:
+- 0sz/glimmer-filing-math:sft_run3@train
+conversation_field: messages
+reasoning_effort_field: reasoning_effort
+
+# --- LoRA ---
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(original_attention\.)?(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
+
+# --- Training ---
+per_device_train_batch_size: 1
+num_train_epochs: 1.0
+gradient_accumulation_steps: 8
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+learning_rate: 1.0e-04
+lr_scheduler_type: cosine
+warmup_steps: 26                      # 5% of the 526 optimizer steps
+seed: 0
+
+# --- Sequence Length & Packing ---
+max_length: 24576                     # the longest row is a full release; none may lose its answer
+packing: false
+
+# --- Output ---
+output_dir: checkpoints/sft-muse-glimmer-30b-filing-math-lora
+eval_strategy: "no"
+save_strategy: steps
+save_steps: 100
+save_only_model: true
+
+# --- Logging ---
+logging_steps: 1
+logging_first_step: true
+report_to: none
+
+# --- Data ---
+dataloader_num_workers: 2
+
+# --- Tokens & chat template ---
+chat_template: jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja
+force_chat_template: true
+assistant_message_template: "<|start|>assistant"
