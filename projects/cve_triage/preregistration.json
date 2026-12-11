@@ -69,14 +69,18 @@
    "the headline stays mean per-component accuracy; frontier models are reported where they land"
   ],
   "comparison_arms_on_eval2000": [
-   "DeepSeek-V4-Pro (Nebius Token Factory)",
+   "DeepSeek V4.1 Flash (Nebius Token Factory)",
+   "GLM-5.3 (Nebius Token Factory)",
    "GLM-5.4 (Baseten Model APIs)",
-   "DeepSeek V4.1 Flash, GLM-5.3 (Mistral)",
-   "Claude Sonnet 5.5 (Anthropic)",
+   "Claude Sonnet 5.5 and Claude Haiku 5.5 (Anthropic)",
    "Muse Spark 1.3 (Meta)",
    "TypeSafe Jev",
    "word-gram logistic regression trained on train"
   ],
-  "eval_command_parity": "the transformers backend is the eval command; for the picked adapter its greedy vectors must match vLLM's on at least 98% of eval2000 items and per-component accuracy agree within 0.005"
+  "eval_command_parity": "the transformers backend is the eval command; for the picked adapter its greedy vectors must match vLLM's on at least 98% of eval2000 items and per-component accuracy agree within 0.005",
+  "arm_notes": [
+   "DeepSeek-V4-Pro was replaced by DeepSeek V4.1 Flash at the participant's choice before it finished (36 of 2,000 answered, not reported)",
+   "the Mistral-hosted runs of DeepSeek V4.1 Flash and GLM-5.3 failed with HTTP 402 (API budget exhausted) and moved to Nebius"
+  ]
  }
 }
