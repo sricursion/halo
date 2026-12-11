@@ -27,9 +27,15 @@ TAX = re.compile(r"(provision for|\(provision for\)|benefit from|\(benefit from\
                  r"income tax(es)? (expense|provision)|income tax expense \(benefit\)", re.I)
 DERIVE = ("A period the release does not print may still follow from it: a longer printed period minus a "
           "shorter printed one ending on the same date.")
+_RANGE = re.compile(r"\d\s*(?:-|–|—|to)\s*\$?\s*\(?\d")  # "$925 - $945": an outlook range, not a reported value
 _SEQUENTIAL = re.compile(r"sequential|prior quarter|previous quarter|linked quarter|preceding quarter", re.I)
 FCF = ("free cash flow, defined as {cash} minus the cash spent on {capex} (the absolute value of that line, so "
        "spending lowers free cash flow)")
+
+
+def _reported(t) -> bool:
+    """False for an outlook table, whose cells print ranges."""
+    return not any(_RANGE.search(c) for r in t.rows for c in (r.cells or []) if c)
 
 
 def _rows(ix: PageIndex) -> dict:
@@ -38,7 +44,7 @@ def _rows(ix: PageIndex) -> dict:
     for name, pattern in (("revenue", REVENUE), ("gross", GROSS), ("operating", OPERATING), ("net", NET_INCOME),
                           ("cash", OPERATING_CASH),
                           ("capex", CAPEX), ("pretax", PRETAX), ("tax", TAX)):
-        for t in ix.tables:
+        for t in filter(_reported, ix.tables):
             r = _find(t, pattern)
             if r is not None and not (name == "revenue" and r is _find(t, OPERATING)):
                 out[name] = r
@@ -60,7 +66,7 @@ def _values(ix: PageIndex, rows: dict, period: str) -> dict:
 def _periods(ix: PageIndex) -> list[tuple[str, str]]:
     """(later, earlier) period pairs a year apart over the same span, from any table of the page."""
     pairs = []
-    for t in ix.tables:
+    for t in filter(_reported, ix.tables):
         names = [plain_period(c) for c in t.columns]
         pairs += [(names[a], names[b]) for a, b in column_pairs(t.columns) if names[a] and names[b]]
     return list(dict.fromkeys(pairs))
@@ -231,7 +237,7 @@ def _implied_chains(ix: PageIndex, rows: dict, lbl: dict) -> list[dict]:
 def _per_share_growth(ix: PageIndex, rows: dict, fcf: str) -> list[dict]:
     """Percentage change in revenue and in free cash flow per diluted share, each figure at the scale its table states."""
     out = []
-    for t in ix.tables:
+    for t in filter(_reported, ix.tables):
         revenue = _find(t, REVENUE)
         shares = [r for r in t.rows if r.cells and all(v is not None for v in r.values)
                   and re.search(r"diluted", r.label, re.I) and re.search(r"weighted|shares", r.label + " " + r.section, re.I)

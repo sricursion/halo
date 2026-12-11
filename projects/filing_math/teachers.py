@@ -38,10 +38,12 @@ SYSTEM = (
 )
 
 
-def chat(platform: str, model: str, prompt: str, max_tokens: int, temperature: float) -> dict:
+def chat(platform: str, model: str, prompt: str, max_tokens: int, temperature: float, reasoning: str = "") -> dict:
     base, key_var = PLATFORMS[platform]
     body = {"model": model, "max_tokens": max_tokens, "temperature": temperature,
             "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}]}
+    if reasoning:
+        body["reasoning_effort"] = reasoning
     if platform == "openai":  # OpenAI's reasoning models take max_completion_tokens and only the default temperature
         body["max_completion_tokens"] = body.pop("max_tokens")
         body.pop("temperature")
@@ -65,11 +67,11 @@ def chat(platform: str, model: str, prompt: str, max_tokens: int, temperature: f
     raise RuntimeError("unreachable")
 
 
-def solve(job: tuple[dict, str, str, int, float]) -> dict:
-    item, platform, model, max_tokens, temperature = job
+def solve(job: tuple[dict, str, str, int, float, str]) -> dict:
+    item, platform, model, max_tokens, temperature, reasoning = job
     t0 = time.time()
     try:
-        resp = chat(platform, model, user_prompt(item), max_tokens, temperature)
+        resp = chat(platform, model, user_prompt(item), max_tokens, temperature, reasoning)
     except Exception as e:  # one failed call must not stop the batch; it is recorded and dropped
         record(platform, "chat", model=model, ok=False, error=type(e).__name__, status=getattr(e, "code", None))
         return {"id": item["id"], "teacher": f"{platform}:{model}", "ok": False}
@@ -94,6 +96,7 @@ def main() -> None:
     p.add_argument("--limit", type=int, default=0)
     p.add_argument("--max_tokens", type=int, default=4096)
     p.add_argument("--temperature", type=float, default=0.6)
+    p.add_argument("--reasoning_effort", default="", help="sent as reasoning_effort (OpenAI, Mistral-hosted models)")
     p.add_argument("--workers", type=int, default=16)
     p.add_argument("--out", required=True)
     p.add_argument("--resume", action="store_true", help="skip items that already have an answered row in --out")
@@ -105,7 +108,8 @@ def main() -> None:
                                       if line.strip()) if r["ok"]}
         items = [it for it in items if it["id"] not in answered]
     platform, model = args.teacher.split(":", 1)
-    jobs = [(it, platform, model, args.max_tokens, args.temperature) for it in items for _ in range(args.samples)]
+    jobs = [(it, platform, model, args.max_tokens, args.temperature, args.reasoning_effort)
+            for it in items for _ in range(args.samples)]
     with ThreadPoolExecutor(args.workers) as pool, Path(args.out).open("a", encoding="utf-8") as out:
         results = []
         for fut in as_completed([pool.submit(solve, job) for job in jobs]):

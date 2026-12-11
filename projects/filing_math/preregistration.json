@@ -302,5 +302,56 @@
    },
    "reading": "base Glimmer at high stays at 0.91-0.95 on every structural hardening tried, so the gain at default effort is capped near 5-7 points; base at low is 0.57-0.78. GPT-6.2 Sol stays at 0.96-1.00; GLM-5.3 and DeepSeek V4.1 Flash drop only on the quarter traps."
   }
+ },
+ "hard_freeze": {
+  "added_ist": "2026-12-12 00:51 IST",
+  "state_when_added": "no tuned model has been scored on any hard item",
+  "generator": "hard.py at this commit; trap_fcf_period removed (2 wrong-gold pilot items); outlook tables with range cells skipped (1 wrong-gold eval item; 6 eval items removed, 18 added on that page, 0 other gold changed)",
+  "eval": {
+   "file": "items/hard_eval_v1.jsonl",
+   "sha256": "bd3e5349241695a376a0072cd785321786d61477bc60b14ef11b305713223710",
+   "items": 364,
+   "companies": 41,
+   "answerable": 336,
+   "traps": 28,
+   "cap_per_company": 12,
+   "cap_seed": 7,
+   "three_month_answerable_implied_ids": [
+    "fb-295281106984b457",
+    "fb-5ea9a4551909f1ed",
+    "fb-b057a425499bf807",
+    "fb-b526a87002133898",
+    "fb-bdfd88eb8213d6c1",
+    "fb-cc8111724e0a671c",
+    "fb-f2bbf7ee75dd9a72",
+    "fb-f43a5d40021a104c",
+    "fb-ff351f4848a7eea9"
+   ]
+  },
+  "dev": {
+   "file": "items/hard_dev_v1.jsonl",
+   "sha256": "ca353845793f03cfac56d3976554be3031afb6853ceee584c55cc88edb83ea6e",
+   "items": 185,
+   "companies": 25,
+   "rule": "option (b): hard dev companies fixed before item generation (amendment_1.hard_dev), delivered before the deadline"
+  },
+  "gold_audit": "DeepSeek-V4-Pro, GLM-5.4 and Muse Spark 1.3 ran every eval and dev item; every item no auditor reproduced was hand-checked (1 found, a generator bug, fixed); comparison models never audit",
+  "headline": "hard eval, tuned at low effort vs base at low effort, accuracy with mean generated tokens, 3 seeds, 95% interval by company bootstrap; base at medium and high and the prompted base reported beside it; answerable and trap sub-scores reported separately at natural yield",
+  "gates": [
+   "1. tuned-low minus base-low >= 0.15, interval lower bound > 0",
+   "2. tuned-low >= base-high - 0.02 (if it fails while 1, 3 and 8 pass, report 'low-effort accuracy +X at Y% of high's tokens' without claiming parity with high)",
+   "3. tuned-low mean generated tokens <= 30% of base-high's",
+   "4. tuned-high >= base-high - 0.02",
+   "5. general check at default effort: tuned >= base - 0.02",
+   "6. v1 frozen set at high: tuned >= base - 0.02",
+   "7. wrong abstentions on answerable hard items: tuned minus base <= 0.02",
+   "8. tuned-low minus prompted-base-low >= 0.05, interval lower bound > 0"
+  ],
+  "also_reported": [
+   "tuned accuracy on the three-month answerable implied items listed above",
+   "comparison models GPT-6.2 Sol, DeepSeek V4.1 Flash, GLM-5.3 at default and with reasoning_effort high, context only",
+   "v1 as pre-registered, with and without free_cash_flow items"
+  ],
+  "pick_rule": "Adapters are scored on hard dev at low (3 seeds) and high (1 seed) and on v1 dev at low. Eligible: on hard dev, tuned-high >= base-high - 0.02 and tuned-low tokens <= 30% of base-high's. Pick the eligible adapter with the highest hard dev accuracy at low; within 0.02, the earlier run. Only the picked adapter is scored on the hard eval and v1 frozen sets."
  }
 }
