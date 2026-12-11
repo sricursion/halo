@@ -48,7 +48,7 @@
    "rows_file": "cve_rows_run5.jsonl",
    "rows_sha256": "120232bfb2097732f8b6161bd32a880c638d58ca185ab92cd58f5da67253863d",
    "rows": "all 78,032 training CVEs, the 2025 ones written twice (90,941 rows); system prompt + description -> NVD vector, no reasoning",
-   "recipe": "LoRA r64 alpha 128, lr 1e-4 cosine, warmup 5%, 1 epoch, batch 16 x accumulation 2, max_length 2048, seed 0, one B200"
+   "recipe": "LoRA r64 alpha 128, lr 1e-4 cosine, warmup 5%, 1 epoch, batch 16 x accumulation 2, max_length 2560 (the longest row is 2,271 tokens; first launch refused at 2048 before any step), seed 0, one B200"
   }
  }
 }
