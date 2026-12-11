@@ -251,7 +251,8 @@
    "added_before_any_dev_score": true,
    "change_from_run1": "adds the full GLM-5.4 traces and 74 pages from 69 new train-only companies (second Firecrawl round), after a check that none is a held-out or dev company; same recipe",
    "built_by": "build_sft.py --items train_v2_all.jsonl --traces train_v1/deepseek.jsonl train_v1/glm.jsonl train_v1/deepseek_new.jsonl train_v1/glm_new.jsonl --exclude_groups excluded_for_run1.txt --per_item 1 --reasoning_effort low,low,low,medium,high --max_unanswerable_share 0.15 --seed 0",
-   "recipe": "LoRA r64 alpha 128 on the language model's seven projections, lr 1e-4 cosine, warmup 5%, 1 epoch, batch 1 x accumulation 8, max_length 24576, training seed 0, one B200"
+   "recipe": "LoRA r64 alpha 128 on the language model's seven projections, lr 1e-4 cosine, warmup 5%, 1 epoch, batch 1 x accumulation 8, max_length 24576, training seed 0, one B200",
+   "dev_result": "hard dev low 0.429 (127 tokens) and high 0.449 (129 tokens) vs base 0.564 / 0.957: the short teacher traces and the random effort draw taught one short style at every effort"
   },
   "run3": {
    "rows_file": "sft/run3.jsonl",
@@ -259,6 +260,23 @@
    "added_before_any_dev_score": true,
    "rows": "run 2's 2,538 rows plus 1,669 verified hard rows (hard_train_final.jsonl, up to 2 traces per item from DeepSeek-V4-Pro and GLM-5.4, 126 trap abstentions), shuffled with seed 0",
    "hard_rows_built_by": "build_sft.py --items hard_train_final.jsonl --traces hard_train/{deepseek,glm,deepseek_extra,glm_extra}.jsonl --exclude_groups excluded_hard.txt --per_item 2 --reasoning_effort low,low,low,medium,high --seed 0",
+   "recipe": "LoRA r64 alpha 128 on the language model's seven projections, lr 1e-4 cosine, warmup 5%, 1 epoch, batch 1 x accumulation 8, max_length 24576, training seed 0, one B200"
+  },
+  "run4a": {
+   "added_ist": "2026-12-12 02:28 IST",
+   "added_before_any_dev_score": true,
+   "rows_file": "sft/run4a.jsonl",
+   "rows_sha256": "1c1a9b8a66e9180a73cd92f440324be2180f7bf1bb82c98b97a9db47452b8ec7",
+   "rows": "self-distillation: base Glimmer sampled on 2,046 training items (1,446 hard, 600 v1; held-out and hard-dev companies excluded) at low (4 seeds), medium and high; kept generations are correct, not truncated, and render back exactly (119/119 checked); each row labelled with the effort it was generated at; low: up to 2 per item (3,045), plus 600 medium and 800 high rows as anchors",
+   "built_by": "build_self_sft.py --per_item low=2,medium=1,high=1 then a seeded subsample of medium (600) and high (800)",
+   "recipe": "LoRA r64 alpha 128 on the language model's seven projections, lr 1e-4 cosine, warmup 5%, 1 epoch, batch 1 x accumulation 8, max_length 24576, training seed 0, one B200"
+  },
+  "run4b": {
+   "added_ist": "2026-12-12 02:28 IST",
+   "added_before_any_dev_score": true,
+   "rows_file": "sft/run4b.jsonl",
+   "rows_sha256": "02ce0078679be0f6def2b16c9db8f67230cfdbe798d527eb1e85241562343619",
+   "rows": "run 4a plus 272 rows that teach a correct medium-effort generation as the low-effort answer, for items where none of the 4 low samples was correct",
    "recipe": "LoRA r64 alpha 128 on the language model's seven projections, lr 1e-4 cosine, warmup 5%, 1 epoch, batch 1 x accumulation 8, max_length 24576, training seed 0, one B200"
   }
  },
