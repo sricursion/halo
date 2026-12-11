@@ -23,6 +23,8 @@ from cvss import SYSTEM, parse, score, user_prompt
 OPENAI_COMPATIBLE = {
     "mistral": ("https://api.mistral.ai/v1", "MISTRAL_API_KEY"),
     "meta": ("https://api.meta.ai/v1", "META_API_KEY"),
+    "nebius": ("https://api.tokenfactory.nebius.com/v1", "NEBIUS_API_KEY"),
+    "baseten": ("https://inference.baseten.co/v1", "BASETEN_API_KEY"),
 }
 
 

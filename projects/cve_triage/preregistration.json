@@ -50,5 +50,33 @@
    "rows": "all 78,032 training CVEs, the 2025 ones written twice (90,941 rows); system prompt + description -> NVD vector, no reasoning",
    "recipe": "LoRA r64 alpha 128, lr 1e-4 cosine, warmup 5%, 1 epoch, batch 16 x accumulation 2, max_length 2560 (the longest row is 2,271 tokens; first launch refused at 2048 before any step), seed 0, one B200"
   }
+ },
+ "amendment_1": {
+  "added_ist": "2026-12-12 03:32 IST",
+  "state_when_added": "no tuned model has been scored on eval2000",
+  "near_duplicates": {
+   "file": "eval2000_overlap.jsonl",
+   "sha256": "262e9c6bca7c1d73766fa318c3179e8fe72a5ddd57614776672c880e7d22fa45",
+   "max_cosine_to_train": "median 0.462, p90 0.661, max 0.800; 1,660 of 2,000 items below 0.6",
+   "max_5gram_jaccard_to_train": "median 0.035, p90 0.182, max 0.579; 4 items at or above 0.5 (computed against each item's 50 nearest training descriptions by cosine)"
+  },
+  "secondary_result": "the headline metrics also reported on the eval2000 items with max cosine to train below 0.6",
+  "general_check": "scored on the first saved checkpoint (step 500) together with its dev read; if tuned drops more than 2 points vs base at default effort, run 6 mixes in 10% general rows (base Glimmer's own answers on general prompts) and is picked on dev by the same rule",
+  "compute_rule": "if the projected cost of finishing run 5 plus every eval arm exceeds the Modal credit left minus a $20 reserve, training stops at the last saved checkpoint, which is then picked on dev; this is recorded here before stopping",
+  "reporting": [
+   "greedy decoding makes the three seeds identical; all three are reported and the manifest says so",
+   "Muse Spark 1.3 is shown on all items (unparsed scored wrong) and on its parsed answers",
+   "the headline stays mean per-component accuracy; frontier models are reported where they land"
+  ],
+  "comparison_arms_on_eval2000": [
+   "DeepSeek-V4-Pro (Nebius Token Factory)",
+   "GLM-5.4 (Baseten Model APIs)",
+   "DeepSeek V4.1 Flash, GLM-5.3 (Mistral)",
+   "Claude Sonnet 5.5 (Anthropic)",
+   "Muse Spark 1.3 (Meta)",
+   "TypeSafe Jev",
+   "word-gram logistic regression trained on train"
+  ],
+  "eval_command_parity": "the transformers backend is the eval command; for the picked adapter its greedy vectors must match vLLM's on at least 98% of eval2000 items and per-component accuracy agree within 0.005"
  }
 }
