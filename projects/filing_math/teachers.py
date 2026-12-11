@@ -1,0 +1,104 @@
+"""Collect worked solutions from teacher models and keep only those whose final number matches the program gold.
+
+    python projects/filing_math/teachers.py --items items.jsonl --teacher meta:muse-spark-1.3 --samples 2 --out traces.jsonl
+
+A teacher is <platform>:<model>; platforms are OpenAI-compatible endpoints keyed by environment variables.
+Every call is written to the usage ledger with its token counts.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import random
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from grading import extract_answer, is_correct, user_prompt
+from sources import record
+
+PLATFORMS = {
+    "meta": ("https://api.meta.ai/v1", "META_API_KEY"),
+    "nebius": ("https://api.tokenfactory.nebius.com/v1", "NEBIUS_API_KEY"),
+    "baseten": ("https://inference.baseten.co/v1", "BASETEN_API_KEY"),
+    "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
+}
+SYSTEM = (
+    "You are a careful financial analyst. Read the table exactly as printed: a value in parentheses is negative, "
+    "a dash means zero, and the caption or header states the units. Solve the question in a few short steps: name "
+    "the cells you use with their values, write the formula with those numbers, and compute it. Do not restate the "
+    "table. Finish with the final line 'Answer: <number>'."
+)
+
+
+def chat(platform: str, model: str, prompt: str, max_tokens: int, temperature: float) -> dict:
+    base, key_var = PLATFORMS[platform]
+    body = {"model": model, "max_tokens": max_tokens, "temperature": temperature,
+            "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}]}
+    req = urllib.request.Request(base + "/chat/completions", data=json.dumps(body).encode(), method="POST",
+                                 headers={"Authorization": f"Bearer {os.environ[key_var]}",
+                                          "Content-Type": "application/json"})
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(req, timeout=300) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if e.code in (429, 500, 502, 503, 504) and attempt < 3:
+                time.sleep(2 ** attempt + random.random())
+                continue
+            raise
+    raise RuntimeError("unreachable")
+
+
+def solve(job: tuple[dict, str, str, int, float]) -> dict:
+    item, platform, model, max_tokens, temperature = job
+    t0 = time.time()
+    try:
+        resp = chat(platform, model, user_prompt(item), max_tokens, temperature)
+    except Exception as e:  # one failed call must not stop the batch; it is recorded and dropped
+        record(platform, "chat", model=model, ok=False, error=type(e).__name__)
+        return {"id": item["id"], "teacher": f"{platform}:{model}", "ok": False}
+    choice = resp["choices"][0]
+    text = choice["message"].get("content") or ""
+    usage = resp.get("usage", {})
+    record(platform, "chat", model=model, ok=True, prompt_tokens=usage.get("prompt_tokens"),
+           completion_tokens=usage.get("completion_tokens"), seconds=round(time.time() - t0, 2))
+    pred = extract_answer(text)
+    return {"id": item["id"], "teacher": f"{platform}:{model}", "ok": True, "text": text, "pred": pred,
+            "correct": is_correct(pred, item), "finish": choice.get("finish_reason"),
+            "completion_tokens": usage.get("completion_tokens")}
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--items", required=True)
+    p.add_argument("--teacher", required=True, help="<platform>:<model>")
+    p.add_argument("--samples", type=int, default=1)
+    p.add_argument("--limit", type=int, default=0)
+    p.add_argument("--max_tokens", type=int, default=4096)
+    p.add_argument("--temperature", type=float, default=0.6)
+    p.add_argument("--workers", type=int, default=16)
+    p.add_argument("--out", required=True)
+    args = p.parse_args()
+    items = [json.loads(line) for line in Path(args.items).read_text(encoding="utf-8").splitlines() if line.strip()]
+    items = items[:args.limit] if args.limit else items
+    platform, model = args.teacher.split(":", 1)
+    jobs = [(it, platform, model, args.max_tokens, args.temperature) for it in items for _ in range(args.samples)]
+    with ThreadPoolExecutor(args.workers) as pool, Path(args.out).open("a", encoding="utf-8") as out:
+        results = []
+        for res in pool.map(solve, jobs):
+            out.write(json.dumps(res) + "\n")
+            results.append(res)
+    done = [r for r in results if r["ok"]]
+    acc = sum(r["correct"] for r in done) / max(len(done), 1)
+    toks = sum(r.get("completion_tokens") or 0 for r in done) / max(len(done), 1)
+    print(f"{args.teacher}: {len(done)}/{len(results)} answered, accuracy vs gold {acc:.3f}, "
+          f"mean completion tokens {toks:.0f}")
+
+
+if __name__ == "__main__":
+    main()
