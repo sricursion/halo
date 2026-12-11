@@ -27,6 +27,8 @@ PLATFORMS = {
     "nebius": ("https://api.tokenfactory.nebius.com/v1", "NEBIUS_API_KEY"),
     "baseten": ("https://inference.baseten.co/v1", "BASETEN_API_KEY"),
     "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
+    "openai": ("https://api.openai.com/v1", "OPENAI_API_KEY"),
+    "mistral": ("https://api.mistral.ai/v1", "MISTRAL_API_KEY"),
 }
 SYSTEM = (
     "You are a careful financial analyst. Read the table exactly as printed: a value in parentheses is negative, "
@@ -40,6 +42,9 @@ def chat(platform: str, model: str, prompt: str, max_tokens: int, temperature: f
     base, key_var = PLATFORMS[platform]
     body = {"model": model, "max_tokens": max_tokens, "temperature": temperature,
             "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}]}
+    if platform == "openai":  # OpenAI's reasoning models take max_completion_tokens and only the default temperature
+        body["max_completion_tokens"] = body.pop("max_tokens")
+        body.pop("temperature")
     req = urllib.request.Request(base + "/chat/completions", data=json.dumps(body).encode(), method="POST",
                                  headers={"Authorization": f"Bearer {os.environ[key_var]}",
                                           "Content-Type": "application/json"})
@@ -70,6 +75,8 @@ def solve(job: tuple[dict, str, str, int, float]) -> dict:
         return {"id": item["id"], "teacher": f"{platform}:{model}", "ok": False}
     choice = resp["choices"][0]
     text = choice["message"].get("content") or ""
+    if isinstance(text, list):  # Mistral returns thinking and text chunks; the answer is in the text chunks
+        text = "".join(c.get("text", "") for c in text if c.get("type") == "text")
     usage = resp.get("usage", {})
     record(platform, "chat", model=model, ok=True, prompt_tokens=usage.get("prompt_tokens"),
            completion_tokens=usage.get("completion_tokens"), seconds=round(time.time() - t0, 2))

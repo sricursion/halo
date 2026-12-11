@@ -243,6 +243,14 @@
    "rows_sha256": "17d237497ca2959ae5d2a19ed8a1ac30676ea89c0410ea186bffe95802c244af",
    "built_by": "build_sft.py --items train_v1b_all.jsonl --traces train_v1/deepseek.jsonl train_v1/glm.jsonl --exclude_groups excluded_for_run1.txt --per_item 1 --reasoning_effort low,low,low,medium,high --max_unanswerable_share 0.15 --seed 0",
    "recipe": "LoRA r64 alpha 128 on the language model's seven projections, lr 1e-4 cosine, warmup 5%, 1 epoch, batch 1 x accumulation 8, max_length 24576, training seed 0, one B200"
+  },
+  "run2": {
+   "rows_file": "sft/run2.jsonl",
+   "rows_sha256": "2987a6cb2d43e613e9bb84a00aa82c3930d976a7103c5c5e89ddbe452f490b89",
+   "added_before_any_dev_score": true,
+   "change_from_run1": "adds the full GLM-5.4 traces and 74 pages from 69 new train-only companies (second Firecrawl round), after a check that none is a held-out or dev company; same recipe",
+   "built_by": "build_sft.py --items train_v2_all.jsonl --traces train_v1/deepseek.jsonl train_v1/glm.jsonl train_v1/deepseek_new.jsonl train_v1/glm_new.jsonl --exclude_groups excluded_for_run1.txt --per_item 1 --reasoning_effort low,low,low,medium,high --max_unanswerable_share 0.15 --seed 0",
+   "recipe": "LoRA r64 alpha 128 on the language model's seven projections, lr 1e-4 cosine, warmup 5%, 1 epoch, batch 1 x accumulation 8, max_length 24576, training seed 0, one B200"
   }
  }
 }
