@@ -265,6 +265,12 @@
    "questions state every definition and sign convention so a literal reading gives the gold",
    "comparison models: GPT-6.2 Sol, DeepSeek V4.1 Flash and GLM-5.3, each at default settings and with reasoning on",
    "the hard set, its dev counterpart on the 14 dev companies and its gates are frozen and pushed before any tuned model is scored on them"
-  ]
+  ],
+  "hard_dev": {
+   "added_ist": "2026-12-12 00:11 IST",
+   "companies_file": "split/dev_companies_hard.txt",
+   "sha256": "1f6f4eb3364c0414aed681e57c2486df59ed50f6c15a5f0a344e3ba9a3b2b5b8",
+   "rule": "the 14 v1 dev companies plus the 30 ticker-keyed companies of the third Firecrawl round that match no train, held-out or dev company by key or issuer name; fixed before any hard dev item was generated; none is trained on"
+  }
  }
 }
