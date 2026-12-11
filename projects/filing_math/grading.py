@@ -18,14 +18,21 @@ INSTRUCTION = (
     "Round to {decimals} decimal places."
 )
 ABSTAIN_INSTRUCTION = " If the document does not contain what the question needs, end with the line 'Answer: none'."
+CHOICE_INSTRUCTION = "Work it out, then end your reply with one final line in the form 'Answer: <letter>'."
+LETTERS = "ABCDEFGHIJKLMNOP"
 
 
 def user_prompt(item: dict) -> str:
-    """The user turn for one item: the document or table with its context, the question and the instruction."""
+    """The user turn for one item: the document or table with its context, the question and the instruction.
+    A multiple-choice item (the general check) lists its options and asks for a letter."""
+    if "choices" in item:
+        options = "\n".join(f"{LETTERS[i]}. {c}" for i, c in enumerate(item["choices"]))
+        return f"Question: {item['question'].strip()}\n\n{options}\n\n{CHOICE_INSTRUCTION}"
     parts = []
     if item.get("context"):
         parts.append(item["context"].strip())
-    parts.append((item.get("document") or item["table"]).strip())
+    if item.get("document") or item.get("table"):
+        parts.append((item.get("document") or item["table"]).strip())
     if item.get("post_context"):
         parts.append(item["post_context"].strip())
     parts.append("Question: " + item["question"].strip())
@@ -61,17 +68,26 @@ _ANSWER = re.compile(r"answer\s*[:=]\s*\**\s*([^\n]*)", re.I)
 _NONE = re.compile(r"^\W*(none|n/?a)\b", re.I)
 
 
-def extract_answer(reply: str) -> float | str | None:
-    """The last 'Answer:' line of the reply: a number, ABSTAIN for 'none', or None when there is no answer."""
+_LETTER = re.compile(r"^\W*\(?([A-P])\b")
+
+
+def extract_answer(reply: str, item: dict | None = None) -> float | str | None:
+    """The last 'Answer:' line of the reply: a number, ABSTAIN for 'none', a letter for a multiple-choice item, or
+    None when there is no answer."""
     hits = _ANSWER.findall(reply or "")
     if not hits:
         return None
+    if item is not None and "choices" in item:
+        m = _LETTER.match(hits[-1])
+        return m.group(1) if m else None
     if _NONE.match(hits[-1]):
         return ABSTAIN
     return parse_number(hits[-1])
 
 
 def is_correct(pred: float | str | None, item: dict) -> bool:
+    if "choices" in item:
+        return pred == item["answer"]
     if item.get("answerable") is False:
         return pred == ABSTAIN
     if not isinstance(pred, float) or not math.isfinite(pred):

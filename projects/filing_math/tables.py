@@ -37,6 +37,7 @@ class Table:
     unit: str | None
     columns: list[str]
     rows: list[Row] = field(default_factory=list)
+    unit_note: str = ""  # the unit phrase as printed, e.g. "in thousands, except share and per share data"
 
     def render(self) -> str:
         head = "| Line item | " + " | ".join(self.columns) + " |"
@@ -95,8 +96,11 @@ def parse_table(block: str) -> Table | None:
     if columns is None:
         return None
     caption = " ".join(captions)
-    unit_match = _UNIT.search(caption + " " + block[:400])
-    table = Table(caption=caption, unit=unit_match.group(1).lower() if unit_match else None, columns=columns)
+    unit_text = caption + " " + block[:400]
+    unit_match = _UNIT.search(unit_text)
+    unit_note = unit_text[unit_match.start():].split(")")[0][:120] if unit_match else ""
+    table = Table(caption=caption, unit=unit_match.group(1).lower() if unit_match else None, columns=columns,
+                  unit_note=unit_note)
     section = ""
     for r in raw[body_start:]:
         vals = [r[j] for j in value_cols]

@@ -1,0 +1,215 @@
+{
+ "created_ist": "2026-12-11 23:01 IST",
+ "statement": "Fixed before any score of a tuned model on these items. The code at this commit computes every number below.",
+ "model": "meta-models/Muse-Glimmer-30B",
+ "revision": "1297fd7dfeac4598948a5d15886968435c81c2b7",
+ "headline": {
+  "metric": "accuracy at reasoning_effort=low on eval_v1_headline.jsonl, mean of seeds 0,1,2",
+  "items": 521,
+  "companies": 56,
+  "families": [
+   "derived/document",
+   "derived/table",
+   "implied/document",
+   "lookup/document",
+   "per_share/document"
+  ],
+  "per_family_reported_beside_headline": true,
+  "never_quoted_alone": [
+   "implied_growth (too few items)"
+  ]
+ },
+ "grader": {
+  "rule": "correct when |prediction - gold| <= 0.51 in the last printed digit of the question's precision (pct and share to 1 decimal, bps integer, amounts at the precision printed); 'Answer: none' abstains",
+  "code": "grading.py at this commit"
+ },
+ "generation": {
+  "backend": "vLLM 0.32.0 (halo:vllm-0.32.0-1.3.1 on Modal H200), prompt token ids rendered with jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja",
+  "temperature": 0.6,
+  "top_p": 0.95,
+  "max_new_tokens": {
+   "low": 2048,
+   "medium": 8192,
+   "high": 8192
+  },
+  "same_user_prompt_for_every_model": true,
+  "prompted_base_system_prompt": "You are a careful financial analyst. Read the table exactly as printed: a value in parentheses is negative, a dash means zero, and the caption or header states the units. Solve the question in a few short steps: name the cells you use with their values, write the formula with those numbers, and compute it. Do not restate the table. Finish with the final line 'Answer: <number>'."
+ },
+ "comparisons": [
+  "base at low, medium and high",
+  "prompted base at low",
+  "tuned at low and high",
+  "tokens per answer for each"
+ ],
+ "interval": "compare.py: paired, per-item mean over seeds, 95% interval from 10,000 bootstrap draws resampling companies",
+ "gates": [
+  "tuned-low minus base-low >= 0.08, with the lower end of the company-clustered 95% interval above 0",
+  "tuned-low >= base-medium",
+  "tuned-low >= prompted base at low",
+  "tuned-low mean generated tokens <= 25% of base-high's on the headline items",
+  "tuned-high >= base-high - 0.02",
+  "general check (general.jsonl: GSM8K test 200 + MMLU-Pro test 300, default effort): tuned >= base - 0.02",
+  "guard set: tuned-low abstains on >= 95% of eval_v1_guard.jsonl, and its wrong abstentions on headline items rise by <= 0.02 over base-low"
+ ],
+ "label_filter": {
+  "headline_items": 521,
+  "headline_companies": 56,
+  "guard_items": 60,
+  "min_agree": 2,
+  "cap_per_company": 12,
+  "teachers": [
+   "baseten:zai-org/GLM-5.4",
+   "meta:muse-spark-1.3",
+   "nebius:deepseek-ai/DeepSeek-V4-Pro-0813"
+  ],
+  "per_family": {
+   "derived/document": {
+    "candidates": 83,
+    "removed_by_teachers": 7,
+    "removed_by_company_cap": 18,
+    "kept": 58
+   },
+   "derived/table": {
+    "candidates": 186,
+    "removed_by_teachers": 6,
+    "removed_by_company_cap": 24,
+    "kept": 156
+   },
+   "implied/document": {
+    "candidates": 78,
+    "removed_by_teachers": 2,
+    "removed_by_company_cap": 16,
+    "kept": 60
+   },
+   "lookup/document": {
+    "candidates": 224,
+    "removed_by_company_cap": 21,
+    "kept": 203
+   },
+   "per_share/document": {
+    "candidates": 59,
+    "removed_by_teachers": 1,
+    "removed_by_company_cap": 14,
+    "kept": 44
+   },
+   "unanswerable/guard": {
+    "candidates": 60,
+    "kept": 60
+   }
+  }
+ },
+ "split": {
+  "rule": "companies keyed by ticker; held-out companies chosen by seeded sample among ticker-keyed companies never shown to a model during design (pilot and probe pages are train-only); a train page whose title names a held-out issuer is dropped",
+  "held_out_companies": [
+   "ABT",
+   "ACN",
+   "AIR",
+   "APEI",
+   "AS",
+   "ASYS",
+   "ATZ",
+   "AUNA",
+   "BALY",
+   "BCE",
+   "BSX",
+   "CBRL",
+   "CGNX",
+   "CROX",
+   "CTRN",
+   "CVX",
+   "CYBR",
+   "DIR.UN",
+   "DOO",
+   "EAT",
+   "EBAY",
+   "EP",
+   "EVGN",
+   "EXTR",
+   "EYPT",
+   "FBLG",
+   "FCNCA",
+   "FLEX",
+   "FLO",
+   "FRT",
+   "GCTS",
+   "GLOO",
+   "GLXY",
+   "GRAL",
+   "GSD",
+   "HRL",
+   "ICCM",
+   "IMO",
+   "KKR",
+   "KLIC",
+   "KRP",
+   "KXS",
+   "LAZ",
+   "LUCA",
+   "LVS",
+   "LYV",
+   "MDB",
+   "MDIA",
+   "META",
+   "MFP",
+   "MITK",
+   "MNST",
+   "MOD",
+   "NBIX",
+   "NSC",
+   "OUT",
+   "PBYI",
+   "POST",
+   "PRDO",
+   "PTRN",
+   "PULM",
+   "PWR",
+   "REAX",
+   "RL",
+   "RSSS",
+   "SE",
+   "SECZ",
+   "SEMR",
+   "SFIX",
+   "SIF",
+   "SNDR",
+   "SPRU",
+   "SSMR",
+   "STRA",
+   "TDG",
+   "THO",
+   "THRY",
+   "UEC",
+   "UNFI",
+   "UTI",
+   "VLN",
+   "VTEX",
+   "VVV",
+   "WDAY",
+   "WEX",
+   "WSR",
+   "WST",
+   "XOM",
+   "XTIA",
+   "YTRA"
+  ]
+ },
+ "leakage_check": {
+  "train_items": 3112,
+  "eval_items": 581,
+  "exact_matches": 0,
+  "same_source": 0,
+  "same_company": 0,
+  "flagged_at_threshold": 0,
+  "threshold": 0.5,
+  "max_jaccard": 0.1523
+ },
+ "files_sha256": {
+  "items/eval_v1_frozen.jsonl": "af2beed26b152cd3a922befb643e37de044d9b5773d837048d4a8984adf899ed",
+  "items/eval_v1_headline.jsonl": "078e8bb073cac19879a2b0c5d2fb2d993f8e5d76d55880c79f00991334fd9f3e",
+  "items/eval_v1_guard.jsonl": "f40d943dcc32dfaad8b6179b53eb3c8e1c38f696038f649aedde49a2a918ec5b",
+  "general/general.jsonl": "8b879e05c6732bd52b7909739d50da275c0f9b042a154533cbbdd017ad4091e1",
+  "split/holdout.txt": "59f87cbc4e0703f360ddc04a8294e7fea89a1456e7ac51ad846a3a3c30699579",
+  "split/train_pages.txt": "1527d4bd46523eaaa16c954273177141a391e88a63da65d5a3e4a7b288292e0c",
+  "split/eval_pages.txt": "ab6ed753221112b9b9048e7e8c77a62de2bd3d68daef6e8347cbe8d5424cf30f"
+ }
+}

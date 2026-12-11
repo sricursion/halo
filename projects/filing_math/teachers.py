@@ -9,13 +9,14 @@ Every call is written to the usage ledger with its token counts.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import random
 import time
 import urllib.error
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from grading import extract_answer, is_correct, user_prompt
@@ -42,15 +43,20 @@ def chat(platform: str, model: str, prompt: str, max_tokens: int, temperature: f
     req = urllib.request.Request(base + "/chat/completions", data=json.dumps(body).encode(), method="POST",
                                  headers={"Authorization": f"Bearer {os.environ[key_var]}",
                                           "Content-Type": "application/json"})
-    for attempt in range(4):
+    tries = 6
+    for attempt in range(tries):
         try:
-            with urllib.request.urlopen(req, timeout=300) as r:
+            with urllib.request.urlopen(req, timeout=600) as r:
                 return json.loads(r.read())
         except urllib.error.HTTPError as e:
-            if e.code in (429, 500, 502, 503, 504) and attempt < 3:
-                time.sleep(2 ** attempt + random.random())
-                continue
-            raise
+            if e.code not in (408, 409, 425, 429) and e.code < 500 or attempt == tries - 1:
+                raise
+            wait = float(e.headers.get("Retry-After") or 0) or 4 * 2 ** attempt
+        except (urllib.error.URLError, http.client.HTTPException, ConnectionError, TimeoutError):
+            if attempt == tries - 1:
+                raise
+            wait = 4 * 2 ** attempt
+        time.sleep(wait + random.random())
     raise RuntimeError("unreachable")
 
 
@@ -60,7 +66,7 @@ def solve(job: tuple[dict, str, str, int, float]) -> dict:
     try:
         resp = chat(platform, model, user_prompt(item), max_tokens, temperature)
     except Exception as e:  # one failed call must not stop the batch; it is recorded and dropped
-        record(platform, "chat", model=model, ok=False, error=type(e).__name__)
+        record(platform, "chat", model=model, ok=False, error=type(e).__name__, status=getattr(e, "code", None))
         return {"id": item["id"], "teacher": f"{platform}:{model}", "ok": False}
     choice = resp["choices"][0]
     text = choice["message"].get("content") or ""
@@ -83,15 +89,22 @@ def main() -> None:
     p.add_argument("--temperature", type=float, default=0.6)
     p.add_argument("--workers", type=int, default=16)
     p.add_argument("--out", required=True)
+    p.add_argument("--resume", action="store_true", help="skip items that already have an answered row in --out")
     args = p.parse_args()
     items = [json.loads(line) for line in Path(args.items).read_text(encoding="utf-8").splitlines() if line.strip()]
     items = items[:args.limit] if args.limit else items
+    if args.resume and Path(args.out).exists():
+        answered = {r["id"] for r in (json.loads(line) for line in Path(args.out).read_text(encoding="utf-8").splitlines()
+                                      if line.strip()) if r["ok"]}
+        items = [it for it in items if it["id"] not in answered]
     platform, model = args.teacher.split(":", 1)
     jobs = [(it, platform, model, args.max_tokens, args.temperature) for it in items for _ in range(args.samples)]
     with ThreadPoolExecutor(args.workers) as pool, Path(args.out).open("a", encoding="utf-8") as out:
         results = []
-        for res in pool.map(solve, jobs):
+        for fut in as_completed([pool.submit(solve, job) for job in jobs]):
+            res = fut.result()
             out.write(json.dumps(res) + "\n")
+            out.flush()
             results.append(res)
     done = [r for r in results if r["ok"]]
     acc = sum(r["correct"] for r in done) / max(len(done), 1)

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -38,8 +39,17 @@ def record(platform: str, call: str, **fields) -> None:
 def post_json(url: str, body: dict, key: str, timeout: int = 120) -> dict:
     req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
                                  headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read())
+    for attempt in range(5):  # a dropped connection is retried; an HTTP error status is the caller's to handle
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError:
+            raise
+        except (urllib.error.URLError, http.client.HTTPException, ConnectionError, TimeoutError):
+            if attempt == 4:
+                raise
+            time.sleep(5 * 2 ** attempt)
+    raise RuntimeError("unreachable")
 
 
 def tavily_search(query: str, start_date: str, max_results: int) -> list[dict]:
@@ -52,13 +62,18 @@ def tavily_search(query: str, start_date: str, max_results: int) -> list[dict]:
             for h in hits]
 
 
-def firecrawl_scrape(url: str) -> dict:
+def firecrawl_scrape(url: str, tries: int = 6) -> dict:
+    """Scrape one page, waiting out rate limits (429) and server errors with backoff before giving up."""
     body = {"url": url, "formats": ["markdown"], "onlyMainContent": True}
-    try:
-        data = post_json("https://api.firecrawl.dev/v2/scrape", body, os.environ["FIRECRAWL_API_KEY"], timeout=180)
-    except urllib.error.HTTPError as e:
-        record("firecrawl", "scrape", url=url, ok=False, status=e.code)
-        return {"url": url, "ok": False, "status": e.code}
+    for attempt in range(tries):
+        try:
+            data = post_json("https://api.firecrawl.dev/v2/scrape", body, os.environ["FIRECRAWL_API_KEY"], timeout=180)
+            break
+        except urllib.error.HTTPError as e:
+            record("firecrawl", "scrape", url=url, ok=False, status=e.code)
+            if (e.code != 429 and e.code < 500) or attempt == tries - 1:
+                return {"url": url, "ok": False, "status": e.code}
+            time.sleep(float(e.headers.get("Retry-After") or 0) or 10 * 2 ** attempt)
     doc = data.get("data", {})
     md = doc.get("markdown", "")
     meta = doc.get("metadata", {})
@@ -71,8 +86,10 @@ def firecrawl_scrape(url: str) -> dict:
 def cmd_search(args) -> None:
     queries = [q.strip() for q in Path(args.queries).read_text(encoding="utf-8").splitlines() if q.strip()]
     seen, rows = set(), []
-    for q in queries:
-        for hit in tavily_search(q, args.start_date, args.max_results):
+    with ThreadPoolExecutor(args.workers) as pool:
+        results = list(pool.map(lambda q: tavily_search(q, args.start_date, args.max_results), queries))
+    for hits in results:
+        for hit in hits:
             if hit["url"] not in seen:
                 seen.add(hit["url"])
                 rows.append(hit)
@@ -111,7 +128,11 @@ def cmd_fetch(args) -> None:
                                          Path(args.urls).read_text(encoding="utf-8").splitlines() if line.strip())}
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    todo = [u for u in hits if not (out / (hashlib.sha1(u.encode()).hexdigest() + ".json")).exists()]
+    def fetched(url: str) -> bool:
+        path = out / (hashlib.sha1(url.encode()).hexdigest() + ".json")
+        return path.exists() and json.loads(path.read_text(encoding="utf-8")).get("ok") is True
+
+    todo = [u for u in hits if not fetched(u)]
     todo = todo[:args.limit] if args.limit else todo
     with ThreadPoolExecutor(args.workers) as pool:
         for page in pool.map(firecrawl_scrape, todo):
@@ -130,6 +151,7 @@ def main() -> None:
     s.add_argument("--queries", required=True)
     s.add_argument("--start_date", default="2026-01-05", help="after the model's knowledge cutoff")
     s.add_argument("--max_results", type=int, default=20)
+    s.add_argument("--workers", type=int, default=4)
     s.add_argument("--out", required=True)
     c = sub.add_parser("select")
     c.add_argument("--urls", nargs="+", required=True)

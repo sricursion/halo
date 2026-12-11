@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import statistics
 import time
@@ -24,7 +25,7 @@ from grading import ABSTAIN, extract_answer, is_correct, user_prompt
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REVISION = "1297fd7dfeac4598948a5d15886968435c81c2b7"
-MAX_NEW_TOKENS = {"low": 2048, "medium": 4096, "high": 8192}
+MAX_NEW_TOKENS = {"low": 2048, "medium": 8192, "high": 8192}
 TEMPLATE = REPO_ROOT / "jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja"
 _FINAL = re.compile(r"to=user<\|message\|>(.*?)(?:<\|eot\|>|<\|eom\|>|<\|end\|>|$)", re.S)
 
@@ -34,8 +35,8 @@ def load_items(path: str, limit: int) -> list[dict]:
     return rows[:limit] if limit else rows
 
 
-def render(tokenizer, item: dict, effort: str) -> str:
-    messages = [{"role": "user", "content": user_prompt(item)}]
+def render(tokenizer, item: dict, effort: str, system: str | None = None) -> str:
+    messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": user_prompt(item)}]
     return tokenizer.apply_chat_template(
         messages, chat_template=TEMPLATE.read_text(encoding="utf-8"), add_generation_prompt=True, tokenize=False,
         reasoning_effort=effort,
@@ -93,13 +94,18 @@ def generate_openai(args, prompts: list[str], seed: int) -> list[dict]:
         body = {"model": args.served_name or args.model, "prompt": ids, "max_tokens": args.max_new_tokens,
                 "temperature": args.temperature, "top_p": args.top_p, "seed": seed,
                 "skip_special_tokens": False, "stop": ["<|eot|>"]}
+        headers = {"Content-Type": "application/json"}
+        if args.api_key_env:
+            headers["Authorization"] = f"Bearer {os.environ[args.api_key_env]}"
         req = urllib.request.Request(args.base_url.rstrip("/") + "/completions", data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json"})
+                                     headers=headers)
+        t0 = time.time()
         with urllib.request.urlopen(req, timeout=1800) as r:
             resp = json.loads(r.read())
         choice, usage = resp["choices"][0], resp.get("usage", {})
         return {"text": choice["text"], "tokens": usage.get("completion_tokens"),
-                "hit_cap": choice.get("finish_reason") == "length", "prompt_tokens": usage.get("prompt_tokens")}
+                "hit_cap": choice.get("finish_reason") == "length", "prompt_tokens": usage.get("prompt_tokens"),
+                "seconds": round(time.time() - t0, 2)}
 
     with ThreadPoolExecutor(args.concurrency) as pool:
         return list(pool.map(one, prompts))
@@ -122,7 +128,9 @@ def main() -> None:
     p.add_argument("--backend", default="hf", choices=["hf", "openai"])
     p.add_argument("--base_url", default="http://127.0.0.1:8000/v1")
     p.add_argument("--served_name", default=None)
+    p.add_argument("--api_key_env", default=None, help="environment variable holding a bearer key for a hosted endpoint")
     p.add_argument("--concurrency", type=int, default=64)
+    p.add_argument("--system_prompt", default=None, help="optional system turn, for a prompted baseline")
     p.add_argument("--out", required=True, help="directory for scores.json and predictions")
     args = p.parse_args()
     args.max_new_tokens = args.max_new_tokens or MAX_NEW_TOKENS[args.reasoning_effort]
@@ -139,7 +147,7 @@ def main() -> None:
             from peft import PeftModel  # noqa: PLC0415 - only an adapter run needs PEFT
             model = PeftModel.from_pretrained(model, args.adapter).merge_and_unload()
         args.hf_model = model.eval()
-    prompts = [render(args.tokenizer, it, args.reasoning_effort) for it in items]
+    prompts = [render(args.tokenizer, it, args.reasoning_effort, args.system_prompt) for it in items]
     generate = generate_hf if args.backend == "hf" else generate_openai
 
     out_dir = Path(args.out)
@@ -152,7 +160,7 @@ def main() -> None:
         for it, g in zip(items, gens):
             reply = final_text(g["text"])
             truncated = bool(g["hit_cap"]) or not _FINAL.search(g["text"])
-            pred = extract_answer(reply)
+            pred = extract_answer(reply, it)
             ok = is_correct(pred, it)
             by_type[it.get("type", "all")].append(ok)
             gen_tokens.append(g["tokens"] or 0)
@@ -163,16 +171,17 @@ def main() -> None:
             abstain["abstained_correctly"] += unanswerable and pred == ABSTAIN
             rows.append({"id": it["id"], "type": it.get("type"), "gold": it.get("answer"), "pred": pred, "correct": ok,
                          "gen_tokens": g["tokens"], "prompt_tokens": g["prompt_tokens"], "truncated": truncated,
-                         "reply": reply[-400:]})
+                         "seconds": g.get("seconds"), "reply": reply[-400:]})
         per_seed[seed] = sum(r["correct"] for r in rows) / len(rows)
         (out_dir / f"predictions_seed{seed}.jsonl").write_text(
             "\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
         print(f"seed {seed}: accuracy {per_seed[seed]:.4f} on {len(rows)} items in {time.time() - t0:.0f} s, "
               f"truncated {sum(r['truncated'] for r in rows)}", flush=True)
     accs = list(per_seed.values())
-    scores = {"model": args.model, "revision": args.revision, "adapter": args.adapter, "data": args.data,
+    scores = {"model": args.model, "revision": args.revision, "adapter": args.adapter, "backend": args.backend,
+              "served_name": args.served_name, "data": args.data,
               "items": len(items), "reasoning_effort": args.reasoning_effort, "max_new_tokens": args.max_new_tokens,
-              "temperature": args.temperature, "per_seed": per_seed, "mean": statistics.mean(accs),
+              "temperature": args.temperature, "system_prompt": args.system_prompt, "per_seed": per_seed, "mean": statistics.mean(accs),
               "stdev": statistics.stdev(accs) if len(accs) > 1 else 0.0,
               "by_type": {k: sum(v) / len(v) for k, v in sorted(by_type.items())},
               "mean_gen_tokens": statistics.mean(gen_tokens), "truncation_rate": sum(capped) / len(capped),
