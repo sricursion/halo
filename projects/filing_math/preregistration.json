@@ -242,7 +242,8 @@
    "rows_file": "sft/run1.jsonl",
    "rows_sha256": "17d237497ca2959ae5d2a19ed8a1ac30676ea89c0410ea186bffe95802c244af",
    "built_by": "build_sft.py --items train_v1b_all.jsonl --traces train_v1/deepseek.jsonl train_v1/glm.jsonl --exclude_groups excluded_for_run1.txt --per_item 1 --reasoning_effort low,low,low,medium,high --max_unanswerable_share 0.15 --seed 0",
-   "recipe": "LoRA r64 alpha 128 on the language model's seven projections, lr 1e-4 cosine, warmup 5%, 1 epoch, batch 1 x accumulation 8, max_length 24576, training seed 0, one B200"
+   "recipe": "LoRA r64 alpha 128 on the language model's seven projections, lr 1e-4 cosine, warmup 5%, 1 epoch, batch 1 x accumulation 8, max_length 24576, training seed 0, one B200",
+   "outcome": "cancelled at step 51 of 203 when its Modal client closed; not rerun, run 2 holds the same rows and more"
   },
   "run2": {
    "rows_file": "sft/run2.jsonl",
@@ -250,6 +251,14 @@
    "added_before_any_dev_score": true,
    "change_from_run1": "adds the full GLM-5.4 traces and 74 pages from 69 new train-only companies (second Firecrawl round), after a check that none is a held-out or dev company; same recipe",
    "built_by": "build_sft.py --items train_v2_all.jsonl --traces train_v1/deepseek.jsonl train_v1/glm.jsonl train_v1/deepseek_new.jsonl train_v1/glm_new.jsonl --exclude_groups excluded_for_run1.txt --per_item 1 --reasoning_effort low,low,low,medium,high --max_unanswerable_share 0.15 --seed 0",
+   "recipe": "LoRA r64 alpha 128 on the language model's seven projections, lr 1e-4 cosine, warmup 5%, 1 epoch, batch 1 x accumulation 8, max_length 24576, training seed 0, one B200"
+  },
+  "run3": {
+   "rows_file": "sft/run3.jsonl",
+   "rows_sha256": "ccf6a4bc367c83928f852631d3cc926bde0a3ef8f508270d6c390d9400c2e137",
+   "added_before_any_dev_score": true,
+   "rows": "run 2's 2,538 rows plus 1,669 verified hard rows (hard_train_final.jsonl, up to 2 traces per item from DeepSeek-V4-Pro and GLM-5.4, 126 trap abstentions), shuffled with seed 0",
+   "hard_rows_built_by": "build_sft.py --items hard_train_final.jsonl --traces hard_train/{deepseek,glm,deepseek_extra,glm_extra}.jsonl --exclude_groups excluded_hard.txt --per_item 2 --reasoning_effort low,low,low,medium,high --seed 0",
    "recipe": "LoRA r64 alpha 128 on the language model's seven projections, lr 1e-4 cosine, warmup 5%, 1 epoch, batch 1 x accumulation 8, max_length 24576, training seed 0, one B200"
   }
  },
