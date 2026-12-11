@@ -361,6 +361,32 @@
    "comparison models GPT-6.2 Sol, DeepSeek V4.1 Flash, GLM-5.3 at default and with reasoning_effort high, context only",
    "v1 as pre-registered, with and without free_cash_flow items"
   ],
-  "pick_rule": "Adapters are scored on hard dev at low (3 seeds) and high (1 seed) and on v1 dev at low. Eligible: on hard dev, tuned-high >= base-high - 0.02 and tuned-low tokens <= 30% of base-high's. Pick the eligible adapter with the highest hard dev accuracy at low; within 0.02, the earlier run. Only the picked adapter is scored on the hard eval and v1 frozen sets."
+  "pick_rule": "Adapters are scored on hard dev at low (3 seeds) and high (1 seed) and on v1 dev at low. Eligible: on hard dev, tuned-high >= base-high - 0.02 and tuned-low tokens <= 30% of base-high's. Pick the eligible adapter with the highest hard dev accuracy at low; within 0.02, the earlier run. Only the picked adapter is scored on the hard eval and v1 frozen sets.",
+  "comparison_results_default_and_reasoning": {
+   "gpt-6.2-sol": {
+    "default": 0.992,
+    "reasoning_high": 0.992
+   },
+   "deepseek-v4.1-flash": {
+    "default": 0.813,
+    "default_traps": 0.0,
+    "reasoning_high": 0.964
+   },
+   "glm-5.3": {
+    "default": 0.89,
+    "default_traps": 0.0,
+    "reasoning_high": 0.832
+   }
+  }
+ },
+ "finqa_secondary": {
+  "added_ist": "2026-12-12 01:10 IST",
+  "state_when_added": "no tuned model has been scored on any item",
+  "file": "items/finqa_test.jsonl",
+  "sha256": "c2678edf2bd4610cc2559ea8096c6b32cb7a10aa9b5544b6a705555d7f4f8d98",
+  "items": 1127,
+  "source": "FinQA test split at czyssrs/FinQA@0f16e2867befa6840783e58be38c9efb9229d742 (MIT), numeric answers kept by prep_finqa.py",
+  "protocol": "picked adapter and base, low and high effort, seeds 0,1,2, grader as coded (FinQA's relative tolerance); reported whatever the result; no gate",
+  "caveats": "FinQA's own conventions (signs on decreases, units, percent as a fraction) limit what our training can move; FinQA's train and test splits share companies and years; FinQA is from 2021 and may be in the base model's pretraining"
  }
 }
