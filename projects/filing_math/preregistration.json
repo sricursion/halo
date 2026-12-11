@@ -252,5 +252,19 @@
    "built_by": "build_sft.py --items train_v2_all.jsonl --traces train_v1/deepseek.jsonl train_v1/glm.jsonl train_v1/deepseek_new.jsonl train_v1/glm_new.jsonl --exclude_groups excluded_for_run1.txt --per_item 1 --reasoning_effort low,low,low,medium,high --max_unanswerable_share 0.15 --seed 0",
    "recipe": "LoRA r64 alpha 128 on the language model's seven projections, lr 1e-4 cosine, warmup 5%, 1 epoch, batch 1 x accumulation 8, max_length 24576, training seed 0, one B200"
   }
+ },
+ "amendment_1": {
+  "added_ist": "2026-12-11 23:53 IST",
+  "state_when_added": "no tuned model has been scored on any item, dev or eval",
+  "reason": "v1 is saturated: base Glimmer at high effort scores 0.978 on the 581 frozen items and GPT-6.2 Sol 0.957, so a gain at the model's default effort cannot show on it. v1's free_cash_flow wording ('X minus Y' where Y prints negative) is also ambiguous: 23 of GPT-6.2 Sol's 42 answers read it literally.",
+  "change": "The headline moves to a hard set of multi-step questions (chains of dependent calculations across the release's tables), built on the same 90 held-out companies. v1 stays as the standard set and the guard.",
+  "hard_set_rules": [
+   "hardness is structural (number of dependent steps, tables touched), tuned only on training-company pages",
+   "no held-out item is kept or dropped because of any model's answer; comparison models never vote",
+   "gold is computed by code; an item no strong auditor reproduces is hand-checked: a wrong gold fixes the generator, a right gold keeps the item",
+   "questions state every definition and sign convention so a literal reading gives the gold",
+   "comparison models: GPT-6.2 Sol, DeepSeek V4.1 Flash and GLM-5.3, each at default settings and with reasoning on",
+   "the hard set, its dev counterpart on the 14 dev companies and its gates are frozen and pushed before any tuned model is scored on them"
+  ]
  }
 }
