@@ -211,5 +211,38 @@
   "split/holdout.txt": "59f87cbc4e0703f360ddc04a8294e7fea89a1456e7ac51ad846a3a3c30699579",
   "split/train_pages.txt": "1527d4bd46523eaaa16c954273177141a391e88a63da65d5a3e4a7b288292e0c",
   "split/eval_pages.txt": "ab6ed753221112b9b9048e7e8c77a62de2bd3d68daef6e8347cbe8d5424cf30f"
+ },
+ "model_selection": {
+  "added_ist": "2026-12-11 23:14 IST",
+  "statement": "Added before any adapter has a dev or eval score. The frozen eval set is scored once, for the one adapter this rule picks.",
+  "dev_set": {
+   "file": "dev_v1_frozen.jsonl",
+   "items": 146,
+   "companies": 14,
+   "source": "training companies removed from training entirely (split/dev_companies.txt), same families, same two-of-three teacher filter, cap 12 per company",
+   "high_effort_subset": "dev_v1_high60.jsonl, 60 items drawn with seed 13"
+  },
+  "dev_baselines_scored_once": [
+   "base at low",
+   "base at medium",
+   "prompted base at low",
+   "base at high on the 60-item subset"
+  ],
+  "adapter_scoring_on_dev": "low effort on dev_v1_frozen.jsonl and high effort on dev_v1_high60.jsonl, seeds 0,1,2 each",
+  "pick_rule": "Eligible adapters: on the 60-item subset, tuned-high >= base-high - 0.02, and on dev, tuned-low mean generated tokens <= 25% of base-high's on the 60-item subset. Pick the eligible adapter with the highest dev accuracy at low; when two are within 0.02 of each other, pick the earlier run.",
+  "reporting": "the writeup reports every adapter's dev scores and the frozen-set scores of the picked adapter",
+  "files_sha256": {
+   "items/dev_v1_frozen.jsonl": "0741b5a733e7a395d67daec34b8b9795b55140c57d750b59c6e70f36189e47ac",
+   "items/dev_v1_high60.jsonl": "716656c9198a80b84a4f6a82a5f34cf4f9560a687de406c7a33ec53a4c6945a4",
+   "split/dev_companies.txt": "ba5998c2d08b25aad462963fe573645420c6362404a8d79ed760a131d6348213"
+  }
+ },
+ "training_runs": {
+  "run1": {
+   "rows_file": "sft/run1.jsonl",
+   "rows_sha256": "17d237497ca2959ae5d2a19ed8a1ac30676ea89c0410ea186bffe95802c244af",
+   "built_by": "build_sft.py --items train_v1b_all.jsonl --traces train_v1/deepseek.jsonl train_v1/glm.jsonl --exclude_groups excluded_for_run1.txt --per_item 1 --reasoning_effort low,low,low,medium,high --max_unanswerable_share 0.15 --seed 0",
+   "recipe": "LoRA r64 alpha 128 on the language model's seven projections, lr 1e-4 cosine, warmup 5%, 1 epoch, batch 1 x accumulation 8, max_length 24576, training seed 0, one B200"
+  }
  }
 }

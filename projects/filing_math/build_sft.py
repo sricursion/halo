@@ -17,9 +17,10 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-from grading import ABSTAIN, user_prompt
+from grading import ABSTAIN, is_correct, user_prompt
 
-_ANSWER_LINE = re.compile(r"\n?[^\n]*answer\s*[:=][^\n]*\s*$", re.I)
+# the closing "Answer: ..." phrase only; reasoning written before it on the same line stays
+_ANSWER_LINE = re.compile(r"[\s*_]*(?:final\s+)?answer[\s*_]*[:=][^\n]*\s*$", re.I)
 
 
 def read_jsonl(paths: list[str]) -> list[dict]:
@@ -42,11 +43,14 @@ def _numbers(text: str) -> set[str]:
 
 
 def shows_work(item: dict, steps: str) -> bool:
-    """True when the steps quote at least two numbers printed in the source and write a calculation."""
+    """True when the steps quote the source: a lookup names the printed value; a calculation quotes at least two
+    printed numbers and writes the arithmetic."""
     if item.get("answerable") is False:
         return bool(steps.strip())
-    source = item.get("document") or item.get("table") or ""
-    return len(_numbers(steps) & _numbers(source)) >= 2 and bool(re.search(r"[=×*/÷−+-]", steps))
+    source = _numbers(item.get("document") or item.get("table") or "")
+    if item.get("family") == "lookup":
+        return bool(_numbers(steps) & source)
+    return len(_numbers(steps) & source) >= 2 and bool(re.search(r"[=×*/÷−+-]", steps))
 
 
 def to_row(item: dict, trace: dict, effort: str) -> dict:
@@ -65,6 +69,7 @@ def main() -> None:
     p.add_argument("--exclude_types", nargs="*", default=[])
     p.add_argument("--per_item", type=int, default=1, help="distinct verified solutions kept per item")
     p.add_argument("--reasoning_effort", default="low,medium,high", help="levels drawn per row, comma-separated")
+    p.add_argument("--max_unanswerable_share", type=float, default=1.0, help="cap on abstain rows as a share of all rows")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--out", required=True)
     args = p.parse_args()
@@ -72,7 +77,8 @@ def main() -> None:
     held = set(Path(args.exclude_groups).read_text(encoding="utf-8").split()) if args.exclude_groups else set()
     verified = defaultdict(list)
     for tr in read_jsonl(args.traces):
-        if tr.get("ok") and tr.get("correct") and tr.get("finish") != "length" and tr["id"] in items:
+        # graded again against the item's current gold, so a label fixed after the teachers ran is respected
+        if tr.get("ok") and tr.get("finish") != "length" and tr["id"] in items and is_correct(tr.get("pred"), items[tr["id"]]):
             verified[tr["id"]].append(tr)
     rng = random.Random(args.seed)
     efforts = args.reasoning_effort.split(",")
@@ -92,6 +98,13 @@ def main() -> None:
             continue
         unique.sort(key=lambda t: len(t["text"]))
         rows += [to_row(item, t, rng.choice(efforts)) for t in unique[:args.per_item]]
+    abstain = [r for r in rows if r["messages"][1]["content"] == f"Answer: {ABSTAIN}"]
+    keep = int(args.max_unanswerable_share * (len(rows) - len(abstain)) / max(1e-9, 1 - args.max_unanswerable_share)) \
+        if args.max_unanswerable_share < 1 else len(abstain)
+    if len(abstain) > keep:
+        dropped = set(id(r) for r in rng.sample(abstain, len(abstain) - keep))
+        rows = [r for r in rows if id(r) not in dropped]
+        skipped["abstain rows over the cap"] += len(dropped)
     rng.shuffle(rows)
     Path(args.out).write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
     print(f"{len(rows)} rows from {len(verified)} verified items; skipped {dict(skipped)}")

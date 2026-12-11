@@ -2,6 +2,8 @@
 
 candidates: every answerable item of the headline families, plus a guard set of unanswerable items drawn round-robin
             across companies.
+dev:        a model-selection split from training companies: their items leave training and score adapters, so
+            the frozen eval set is never used to choose between them.
 freeze:     keep an item when at least --min_agree teachers reproduce its program-computed gold (or abstain on an
             unanswerable one), cap each company's headline items, and report what each step removed per family.
 """
@@ -51,6 +53,24 @@ def cmd_candidates(args) -> None:
                         random.Random(args.seed))
     Path(args.out).write_text("".join(json.dumps(it) + "\n" for it in head + guard), encoding="utf-8")
     print(f"{len(head)} headline candidates from {len({it['group'] for it in head})} companies, {len(guard)} guard")
+
+
+def cmd_dev(args) -> None:
+    items = [it for it in read_jsonl(args.items) if it["answerable"] and family(it) in HEADLINE]
+    rng = random.Random(args.seed)
+    companies = sorted({it["group"] for it in items if it["group"].isupper()})  # ticker-keyed, as the held-out split
+    rng.shuffle(companies)
+    picked, dev = [], []
+    for c in companies:
+        if len(dev) >= args.n:
+            break
+        group = [it for it in items if it["group"] == c]
+        rng.shuffle(group)
+        picked.append(c)
+        dev += group[:args.cap]
+    Path(args.out).write_text("".join(json.dumps(it) + "\n" for it in dev[:args.n]), encoding="utf-8")
+    Path(args.groups_out).write_text("\n".join(picked) + "\n", encoding="utf-8")
+    print(f"{min(len(dev), args.n)} dev items from {len(picked)} training companies")
 
 
 def cmd_freeze(args) -> None:
@@ -104,6 +124,13 @@ def main() -> None:
     s.add_argument("--guard", type=int, default=60)
     s.add_argument("--seed", type=int, default=7)
     s.add_argument("--out", required=True)
+    s = sub.add_parser("dev")
+    s.add_argument("--items", required=True)
+    s.add_argument("--n", type=int, default=100)
+    s.add_argument("--cap", type=int, default=12)
+    s.add_argument("--seed", type=int, default=11)
+    s.add_argument("--out", required=True)
+    s.add_argument("--groups_out", required=True)
     s = sub.add_parser("freeze")
     s.add_argument("--candidates", required=True)
     s.add_argument("--teachers", nargs="+", required=True)
@@ -113,7 +140,7 @@ def main() -> None:
     s.add_argument("--out", required=True)
     s.add_argument("--report", required=True)
     args = p.parse_args()
-    {"candidates": cmd_candidates, "freeze": cmd_freeze}[args.cmd](args)
+    {"candidates": cmd_candidates, "dev": cmd_dev, "freeze": cmd_freeze}[args.cmd](args)
 
 
 if __name__ == "__main__":
