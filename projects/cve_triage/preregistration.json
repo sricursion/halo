@@ -1,0 +1,54 @@
+{
+ "created_ist": "2026-12-12 03:17 IST",
+ "state_when_created": "no tuned model has been trained or scored on this task",
+ "task": "CVSS v3.1 base vector from the CVE description, answered directly (no reasoning tokens), with per-metric probabilities read from the model's logprobs",
+ "source": {
+  "feeds": "github.com/fkie-cad/nvd-json-data-feeds release v2026.12.11-010015, CVE-2022..2026.json.xz, sha256 verified against the release .meta files",
+  "gold": "the nvd@nist.gov Primary CVSS v3.1 vector"
+ },
+ "split": {
+  "train": "published 2022-01-01 to 2025-09-30 (78,032)",
+  "dev": "2025-10-01 to 2025-12-31, near-duplicates of train dropped (2,733)",
+  "eval_pool": "published on or after 2026-01-05, after the base model's knowledge cutoff; items with hashed word-gram cosine >= 0.8 to any training description dropped (13,669 of 14,670 kept)",
+  "headline_eval": "eval2000.jsonl, 2,000 items drawn from the pool with seed 1"
+ },
+ "files_sha256": {
+  "eval2000.jsonl": "35ef215777a4773f445c047e98c6c93c3c08ef4144684f671d1423f9fbdbf13e",
+  "splits/dev.jsonl": "ef6a122ae16d482a98eae38b90f527de002e95983881d13df27c4238b4d135a4",
+  "splits/train.jsonl": "f739695a4f8945697ba739557d944c60d01e1466f9e06f0be8079e58810abe61",
+  "pilot300.jsonl": "c2aa49f493789dcfb532d4f9b06a847f1d1a3a9e8c4917e6f9a8aa1567a6afad"
+ },
+ "metrics": [
+  "mean per-component accuracy (headline)",
+  "exact-vector accuracy",
+  "per-component log loss on the model's probabilities",
+  "per-component accuracy on the half of items with the highest product of max probabilities"
+ ],
+ "headline": "tuned Glimmer with no reasoning vs base Glimmer with no reasoning and at high effort, on eval2000; deterministic greedy decoding, so seeds agree",
+ "pilot_300_fresh_items": {
+  "word-gram logistic regression trained on train": 0.868,
+  "deepseek-v4.1-flash default": 0.84,
+  "deepseek-v4.1-flash reasoning high": 0.867,
+  "glm-5.3": 0.84,
+  "claude-sonnet-5-5": 0.848,
+  "muse-spark-1.3": 0.818,
+  "typesafe jev-latest": 0.76,
+  "base glimmer no reasoning": 0.837,
+  "base glimmer high effort": 0.818
+ },
+ "gates": [
+  "tuned no-reasoning mean component >= 0.87 and exact >= 0.45 on eval2000",
+  "tuned no-reasoning beats base at high effort by >= 0.05 mean component",
+  "tuned beats the word-gram baseline on exact vector and on log loss",
+  "general check at default effort: tuned >= base - 0.02"
+ ],
+ "pick_rule": "adapters are compared on the dev split only (mean component, then log loss); eval2000 is scored for the picked adapter",
+ "training_runs": {
+  "run5": {
+   "rows_file": "cve_rows_run5.jsonl",
+   "rows_sha256": "120232bfb2097732f8b6161bd32a880c638d58ca185ab92cd58f5da67253863d",
+   "rows": "all 78,032 training CVEs, the 2025 ones written twice (90,941 rows); system prompt + description -> NVD vector, no reasoning",
+   "recipe": "LoRA r64 alpha 128, lr 1e-4 cosine, warmup 5%, 1 epoch, batch 16 x accumulation 2, max_length 2048, seed 0, one B200"
+  }
+ }
+}
