@@ -1,0 +1,24 @@
+{
+ "what": "the NVD backlog, scored: CVEs published 2026-11-12 to 2026-12-12 with no NVD Primary CVSS v3.1 vector, run through the submitted adapter",
+ "feed": {
+  "source": "fkie-cad/nvd-json-data-feeds release v2026.12.12-010015, CVE-2026.json.xz",
+  "sha256_xz": "3a550d363b877f4f43c55a79c23b5c5249c70f4ef7d27bfb6f2148a3be3989f0",
+  "sha256_json_per_release_meta": "47bcc921144cb5f0e6bd0b089691923149cba019bc5aa874f6dffe566ad2a735"
+ },
+ "items": 20147,
+ "with_vendor_v31_vector": 14614,
+ "predictions": 20146,
+ "unparsed": 1,
+ "adapter": "0sz/muse-glimmer-30b-cvss-decision-lora (adapter_model.safetensors sha256 a9232cd2ec5cc9277e1c43d8fc75d37f256e24ef4a7f97f37553ac29d8720f0a)",
+ "decoding": "no reasoning, greedy, top-20 logprobs; vLLM 0.32.0 on Halo's vLLM image, one H200, 452 s",
+ "commands": [
+  "python projects/cve_triage/backlog.py extract --feed CVE-2026.json.xz --since 2026-11-12 --out backlog.jsonl",
+  "python projects/cve_triage/eval_glimmer.py --backend vllm --mode none --items backlog.jsonl --served_name tuned --out /tmp/backlog",
+  "python projects/cve_triage/backlog.py package --items backlog.jsonl --pred /tmp/backlog/predictions_seed0.jsonl --out backlog.json"
+ ],
+ "hf_files": [
+  "backlog/backlog_30d_items.jsonl",
+  "backlog/backlog_30d_predictions.jsonl"
+ ],
+ "note": "model output, not NVD analysis; the accuracy eval_glimmer.py prints for these items is against a placeholder vector and means nothing"
+}
