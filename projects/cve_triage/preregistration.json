@@ -114,6 +114,7 @@
    "GSM8K": "MIT",
    "ARC": "CC BY-SA 4.0 (replay rows derived from it are share-alike)",
    "UltraChat": "MIT"
-  }
+  },
+  "run6_relaunch": "the batch-2 launch stopped at step 357 when its local Modal client crashed in a network outage; only checkpoint-250 was saved (scored: dev 0.900, eligible). Relaunched from scratch with the same rows, recipe and seed as a deployed, spawned call that needs no local client; its checkpoints are scored the same way, and the pick is among all eligible run 6 checkpoints, the first launch's checkpoint-250 included"
  }
 }
