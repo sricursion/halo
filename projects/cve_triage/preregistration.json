@@ -123,5 +123,56 @@
   "pick_rule": "the picked adapter is the final checkpoint of the full one-epoch run 6 recipe (the participant's choice), provided it passes the pick eligibility (general >= base - 0.02, MMLU-Pro alone >= base - 0.02, length ratio 0.5-1.5); if it does not, the best eligible checkpoint on dev is picked and the recipe's max_steps is set to that step so the submitted recipe reproduces the submitted model",
   "why": "Terms 5.1(d): the submitted model must come from the submitted recipe; the one-epoch recipe produces the final checkpoint",
   "intermediate_checks": "dropped to save compute; run 6 first launch checkpoint-250 (dev 0.900, eligible) stays recorded"
+ },
+ "results": {
+  "added_ist": "2026-12-12 12:17 IST",
+  "picked_adapter": "run 6 relaunch, final checkpoint (step 1501) of the one-epoch recipe; uploaded to 0sz/muse-glimmer-30b-cvss-decision-lora, adapter sha256 a9232cd2ec5cc9277e1c43d8fc75d37f256e24ef4a7f97f37553ac29d8720f0a",
+  "eligibility": {
+   "dev_mean_component": 0.9127,
+   "dev_exact": 0.5942,
+   "general_high": 0.882,
+   "general_base": 0.887,
+   "mmlu200": 0.815,
+   "mmlu200_base": 0.83,
+   "length_ratio": 1.02,
+   "eligible": true
+  },
+  "eval2000_vllm": {
+   "tuned_no_reasoning": {
+    "mean_component": 0.8945,
+    "exact": 0.535,
+    "log_loss_raw": 0.4242,
+    "brier_raw": 0.1639,
+    "top50pct_accuracy": 0.955
+   },
+   "base_no_reasoning": {
+    "mean_component": 0.8394,
+    "exact": 0.3175,
+    "log_loss_raw": 0.8616
+   },
+   "base_high_effort": {
+    "mean_component": 0.8261,
+    "exact": 0.2765
+   },
+   "word_gram": {
+    "mean_component": 0.8669,
+    "exact": 0.4255,
+    "log_loss": 0.3664,
+    "top50pct_accuracy": 0.939
+   }
+  },
+  "secondary_low_overlap_1659_items": {
+   "tuned": 0.8907,
+   "base_no_reasoning": 0.8349,
+   "word_gram": 0.8596
+  },
+  "gates": {
+   "1 tuned >= 0.87 and exact >= 0.45": "PASS (0.8945, 0.535)",
+   "2 tuned beats base-high by >= 0.05": "PASS (+0.068)",
+   "3 tuned beats word-gram on exact and on log loss": "exact PASS (0.535 vs 0.426); log loss FAIL on raw probabilities (0.424 vs 0.366)",
+   "4 general check >= base - 0.02": "PASS (0.882 vs 0.887)"
+  },
+  "not_preregistered_extra": "per-metric temperatures fitted on dev only (no eval labels) give eval2000 log loss 0.295 and Brier 0.159, below the word-gram's 0.366; reported as an extra, not as a gate pass",
+  "eval_command_parity": "transformers path 0.895 per component vs vLLM 0.8945 (within 0.005: PASS); identical vectors 1,938/2,000 = 96.9% (target 98%: MISS, bf16 near-ties)"
  }
 }
