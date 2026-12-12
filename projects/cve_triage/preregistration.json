@@ -174,5 +174,14 @@
   },
   "not_preregistered_extra": "per-metric temperatures fitted on dev only (no eval labels) give eval2000 log loss 0.295 and Brier 0.159, below the word-gram's 0.366; reported as an extra, not as a gate pass",
   "eval_command_parity": "transformers path 0.895 per component vs vLLM 0.8945 (within 0.005: PASS); identical vectors 1,938/2,000 = 96.9% (target 98%: MISS, bf16 near-ties)"
+ },
+ "fresh_after_freeze": {
+  "added_ist": "2026-12-12 12:21 IST",
+  "state_when_added": "not scored by any model",
+  "source": "fkie-cad release v2026.12.12-010015 (sha256 verified): CVEs published on or after 2026-01-05 whose NVD Primary CVSS v3.1 vector was added after the frozen snapshot v2026.12.11",
+  "items": 22,
+  "dropped_near_duplicates": 0,
+  "file_sha256": "ec9ccc6971f7cf7b9dfa97e7511e7aff37e0767a6651f39e046ef6eb648b28d4",
+  "protocol": "tuned (picked adapter) and base, both with no reasoning, and the word-gram model; no gate; reported whatever the result; may be extended with later daily releases, each extension recorded here before scoring"
  }
 }
