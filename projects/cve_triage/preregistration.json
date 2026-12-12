@@ -116,5 +116,12 @@
    "UltraChat": "MIT"
   },
   "run6_relaunch": "the batch-2 launch stopped at step 357 when its local Modal client crashed in a network outage; only checkpoint-250 was saved (scored: dev 0.900, eligible). Relaunched from scratch with the same rows, recipe and seed as a deployed, spawned call that needs no local client; its checkpoints are scored the same way, and the pick is among all eligible run 6 checkpoints, the first launch's checkpoint-250 included"
+ },
+ "amendment_3": {
+  "added_ist": "2026-12-12 08:23 IST",
+  "state_when_added": "no adapter has been scored on eval2000",
+  "pick_rule": "the picked adapter is the final checkpoint of the full one-epoch run 6 recipe (the participant's choice), provided it passes the pick eligibility (general >= base - 0.02, MMLU-Pro alone >= base - 0.02, length ratio 0.5-1.5); if it does not, the best eligible checkpoint on dev is picked and the recipe's max_steps is set to that step so the submitted recipe reproduces the submitted model",
+  "why": "Terms 5.1(d): the submitted model must come from the submitted recipe; the one-epoch recipe produces the final checkpoint",
+  "intermediate_checks": "dropped to save compute; run 6 first launch checkpoint-250 (dev 0.900, eligible) stays recorded"
  }
 }
