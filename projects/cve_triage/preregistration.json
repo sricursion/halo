@@ -101,7 +101,7 @@
    },
    "replay_sources": "base Glimmer's own generations: GSM8K train (MIT) and ARC train (CC BY-SA 4.0) graded correct at low, medium and high; UltraChat 200k train_sft prompts (MIT) at high; 1,000 training-split CVE descriptions under an explain instruction without the CVSS prompt, at high, replies that write a CVSS vector dropped"
   },
-  "run6_recipe": "LoRA r64 alpha 128, lr 1e-4 cosine, warmup 5%, 1 epoch, batch 8 x accumulation 4, max_length 8192, seed 0, save every 250 steps, one B200",
+  "run6_recipe": "LoRA r64 alpha 128, lr 1e-4 cosine, warmup 5%, 1 epoch, batch 8 x accumulation 4, max_length 9216 (longest row 8,338 tokens; the first launch was refused at 8192 before any step), seed 0, save every 250 steps, one B200",
   "checkpoint_checks": "each saved checkpoint: CVE dev at no reasoning; general check at high (500 items); MMLU-Pro alone (200 of those items); reasoning-length ratio on 200 held-out UltraChat test prompts at high vs base",
   "base_references": {
    "general_high": 0.887,
