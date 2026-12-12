@@ -182,6 +182,22 @@
   "items": 22,
   "dropped_near_duplicates": 0,
   "file_sha256": "ec9ccc6971f7cf7b9dfa97e7511e7aff37e0767a6651f39e046ef6eb648b28d4",
-  "protocol": "tuned (picked adapter) and base, both with no reasoning, and the word-gram model; no gate; reported whatever the result; may be extended with later daily releases, each extension recorded here before scoring"
+  "protocol": "tuned (picked adapter) and base, both with no reasoning, and the word-gram model; no gate; reported whatever the result; may be extended with later daily releases, each extension recorded here before scoring",
+  "result_v2026_12_12": {
+   "items": 22,
+   "tuned": {
+    "mean_component": 0.8239,
+    "exact": 0.4091
+   },
+   "base_no_reasoning": {
+    "mean_component": 0.8239,
+    "exact": 0.1818
+   },
+   "word_gram": {
+    "mean_component": 0.8409,
+    "exact": 0.3182
+   },
+   "note": "22 items (176 metric decisions): too few to separate per-metric means; scored through the transformers eval path"
+  }
  }
 }
