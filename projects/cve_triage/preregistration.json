@@ -82,5 +82,38 @@
    "DeepSeek-V4-Pro was replaced by DeepSeek V4.1 Flash at the participant's choice before it finished (36 of 2,000 answered, not reported)",
    "the Mistral-hosted runs of DeepSeek V4.1 Flash and GLM-5.3 failed with HTTP 402 (API budget exhausted) and moved to Nebius"
   ]
+ },
+ "amendment_2": {
+  "added_ist": "2026-12-12 05:31 IST",
+  "state_when_added": "no run 6 checkpoint has been scored; run 5 was scored only at step 500 (dev 0.904 per component, general 0.452 at 8.1 tokens) and stopped",
+  "why": "run 5 taught the model to skip reasoning everywhere; run 6 replaces the pre-registered '10% general chat rows' fallback with self-replay",
+  "run6_rows": {
+   "file": "rows_run6.jsonl",
+   "sha256": "895fbce8c2fd64bf068a635c008269e9eba51a9555205515a28f6149e6abb12b",
+   "composition": {
+    "cve": 32000,
+    "graded_replay": 12079,
+    "ultrachat_kept": 2944,
+    "ultrachat_dropped_unparsed": 56,
+    "explain_kept": 989,
+    "explain_dropped_vector": 11,
+    "total": 48012
+   },
+   "replay_sources": "base Glimmer's own generations: GSM8K train (MIT) and ARC train (CC BY-SA 4.0) graded correct at low, medium and high; UltraChat 200k train_sft prompts (MIT) at high; 1,000 training-split CVE descriptions under an explain instruction without the CVSS prompt, at high, replies that write a CVSS vector dropped"
+  },
+  "run6_recipe": "LoRA r64 alpha 128, lr 1e-4 cosine, warmup 5%, 1 epoch, batch 8 x accumulation 4, max_length 8192, seed 0, save every 250 steps, one B200",
+  "checkpoint_checks": "each saved checkpoint: CVE dev at no reasoning; general check at high (500 items); MMLU-Pro alone (200 of those items); reasoning-length ratio on 200 held-out UltraChat test prompts at high vs base",
+  "base_references": {
+   "general_high": 0.887,
+   "mmlu200_high": 0.83,
+   "probe_mean_gen_tokens": 1582.3
+  },
+  "stop_rule": "at step 250: if general < 0.85, or MMLU-Pro alone more than 0.03 below base, or length ratio < 0.5, stop and run run 7 (replay 40%, lr 5e-5)",
+  "pick_eligibility": "general >= base - 0.02 and MMLU-Pro alone >= base - 0.02 on the full general check, length ratio in [0.5, 1.5]; among eligible checkpoints of all runs, pick on CVE dev mean component",
+  "licenses_in_card": {
+   "GSM8K": "MIT",
+   "ARC": "CC BY-SA 4.0 (replay rows derived from it are share-alike)",
+   "UltraChat": "MIT"
+  }
  }
 }
