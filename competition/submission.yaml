@@ -28,13 +28,13 @@ track: "ft-meta"
 # Best-use tracks this project also enters, one per partner platform you used:
 #   modal, baseten, nebius (Token Factory), openrouter, firecrawl, lovable, white-circle
 # They aren't separate projects. Each is judged on its own.
-partner_tracks: []
+partner_tracks: ["modal", "baseten", "nebius", "lovable"]
 
 # One line naming what you did, for example "Fused MoE router removes two host syncs per layer".
-title: ""
+title: "Muse Glimmer 30B as a fast CVSS decision model that learns NVD's scoring conventions"
 
 # What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
-description: ""
+description: "LoRA SFT of Muse Glimmer 30B with Halo on one B200: given a CVE description, it writes the CVSS v3.1 base vector at once, with no reasoning text, and its token probabilities give a confidence per metric. Gold is NIST's own NVD vector; training uses CVEs from 2022 to September 2025, and the pre-registered eval uses 2,000 CVEs published after the base model's knowledge cutoff, with near-duplicates of training removed. Replay of the base model's own reasoned answers keeps its general reasoning intact."
 
 # The commit of whitecircle/halo's competition branch that your work starts from: 40 lowercase hex
 # characters. It has to be a Halo commit, not one of your own. setup.sh fills it in. Everything between it
@@ -55,11 +55,11 @@ base_commit: "f46dfdbb0bd1217101ed308fd449485d0602d01e"
 # With a reference row, this is its `compare.py measure` command at one point, or the trainer's launch line of
 # an rl or weight-sync row (README, "Measuring an optimization").
 run:
-  command: ""       # ONE command that reproduces your result
-  config: ""        # path of the configuration it uses, if any
+  command: "python projects/cve_triage/eval_glimmer.py --backend hf --mode none --items hf://0sz/cvss-decision-nvd/eval/eval2000.jsonl --adapter 0sz/muse-glimmer-30b-cvss-decision-lora --limit 200 --out /tmp/cvss-eval"       # ONE command that reproduces your result
+  config: "examples/sft/muse_glimmer/muse-glimmer-30b-cvss-decision-lora.yaml"        # path of the configuration it uses, if any
   gpus: 1           # GPUs it needs, 1 to 8, on one node
-  hardware: ""      # GPU type you measured on: H100 | H200 | B200 | B300 | RTX 6000 PRO. You are ranked per type.
-  minutes: null     # how long the command takes on that hardware
+  hardware: "H200"  # GPU type you measured on: H100 | H200 | B200 | B300 | RTX 6000 PRO. You are ranked per type.
+  minutes: 4        # how long the command takes on that hardware
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
@@ -103,15 +103,15 @@ optimization:
 # 5. Post-training tracks                                                                         (ft-* only)
 # ------------------------------------------------------------------------------------------------------------
 finetune:
-  checkpoint: ""        # HuggingFace repo with your checkpoint or adapter. Private while you work;
+  checkpoint: "0sz/muse-glimmer-30b-cvss-decision-lora"        # HuggingFace repo with your checkpoint or adapter. Private while you work;
                         # make it public for your final submission.
-  recipe: ""            # path of the Halo config you trained with
-  command: ""           # the training command you ran. Its seed goes in result.seed.
-  dataset: ""           # where your FULL training dataset is, on HuggingFace
-  dataset_code: ""      # path of the code that generated it
-  generated_with: []    # models that generated the data, each as "<service>: <model>"
-  eval_command: ""      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
-  eval_data: ""         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
+  recipe: "examples/sft/muse_glimmer/muse-glimmer-30b-cvss-decision-lora.yaml"            # path of the Halo config you trained with
+  command: "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python scripts/training/sft.py examples/sft/muse_glimmer/muse-glimmer-30b-cvss-decision-lora.yaml"           # the training command you ran. Its seed goes in result.seed.
+  dataset: "https://huggingface.co/datasets/0sz/cvss-decision-nvd"           # where your FULL training dataset is, on HuggingFace
+  dataset_code: "projects/cve_triage"      # path of the code that generated it
+  generated_with: ["modal: meta-models/Muse-Glimmer-30B (its own replay answers)"]    # models that generated the data, each as "<service>: <model>"
+  eval_command: "python projects/cve_triage/eval_glimmer.py --backend hf --mode none --items hf://0sz/cvss-decision-nvd/eval/eval2000.jsonl --adapter 0sz/muse-glimmer-30b-cvss-decision-lora --out /tmp/cvss-eval"      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
+  eval_data: "https://huggingface.co/datasets/0sz/cvss-decision-nvd (config eval2000, eval/eval2000.jsonl)"         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
   post: ""              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
                         # about what you fine-tuned with Halo, with a link to your writeup
 
