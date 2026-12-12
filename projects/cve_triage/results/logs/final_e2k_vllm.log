@@ -1,0 +1,6 @@
+│   ing-effort.jinja
+vllm healthy after 280 s
+seed 0: {"mean_component": 0.8945, "exact": 0.535, "per_component": {"AV": 0.935, "AC": 0.954, "PR": 0.856, "UI": 0.926, "S": 0.945, "C": 0.836, "I": 0.846, "A": 0.858}, "unparsed": 0, "seconds": 52}
+{"model": "meta-models/Muse-Glimmer-30B", "adapter": null, "backend": "vllm", "served_name": "tuned", "mode": "none", "items": 2000, "per_seed": {"0": {"mean_component": 0.8945, "exact": 0.535, "per_component": {"AV": 0.935, "AC": 0.954, "PR": 0.856, "UI": 0.926, "S": 0.945, "C": 0.836, "I": 0.846, "A": 0.858}, "unparsed": 0, "seconds": 52}}}
+RUN_RESULT e2k-run6r-final-none {"0": {"mean_component": 0.8945, "exact": 0.535, "per_component": {"AV": 0.935, "AC": 0.954, "PR": 0.856, "UI": 0.926, "S": 0.945, "C": 0.836, "I": 0.846, "A": 0.858}, "unparsed": 0, "seconds": 52}}
+CVE_RESULT {"e2k-run6r-final-none": {"model": "meta-models/Muse-Glimmer-30B", "adapter": null, "backend": "vllm", "served_name": "tuned", "mode": "none", "items": 2000, "per_seed": {"0": {"mean_component": 0.8945, "exact": 0.535, "per_component": {"AV": 0.935, "AC": 0.954, "PR": 0.856, "UI": 0.926, "S": 0.945, "C": 0.836, "I": 0.846, "A": 0.858}, "unparsed": 0, "seconds": 52}}}}

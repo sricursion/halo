@@ -1,0 +1,65 @@
+[
+ {
+  "arm": "Haiku 5.5 (Anthropic)",
+  "mean_component": 0.8608,
+  "exact": 0.402,
+  "no_answer": 0,
+  "mean_on_answered": 0.8608
+ },
+ {
+  "arm": "Sonnet 5.5 (Anthropic)",
+  "mean_component": 0.8527,
+  "exact": 0.3995,
+  "no_answer": 12,
+  "mean_on_answered": 0.8578
+ },
+ {
+  "arm": "DeepSeek V4.1 Flash (OpenRouter, 24k budget)",
+  "mean_component": 0.8638,
+  "exact": 0.4195,
+  "no_answer": 11,
+  "mean_on_answered": 0.8685
+ },
+ {
+  "arm": "GLM-5.4 (Baseten)",
+  "mean_component": 0.8449,
+  "exact": 0.3385,
+  "no_answer": 0,
+  "mean_on_answered": 0.8449
+ },
+ {
+  "arm": "Muse Spark 1.3 (Meta)",
+  "mean_component": 0.8141,
+  "exact": 0.4075,
+  "no_answer": 138,
+  "mean_on_answered": 0.8745
+ },
+ {
+  "arm": "Jev (TypeSafe)",
+  "mean_component": 0.7568,
+  "exact": 0.1395,
+  "no_answer": 0,
+  "mean_on_answered": 0.7568
+ },
+ {
+  "arm": "word-gram LR",
+  "mean_component": 0.8669,
+  "exact": 0.4255,
+  "no_answer": 0,
+  "mean_on_answered": 0.8669
+ },
+ {
+  "arm": "DeepSeek V4.1 Flash (Nebius, 8k budget)",
+  "mean_component": 0.7181,
+  "exact": 0.3635,
+  "no_answer": 362,
+  "mean_on_answered": 0.8768
+ },
+ {
+  "arm": "GLM-5.3 (Nebius, 8k budget)",
+  "mean_component": 0.4238,
+  "exact": 0.235,
+  "no_answer": 1062,
+  "mean_on_answered": 0.9035
+ }
+]

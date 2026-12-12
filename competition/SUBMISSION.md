@@ -35,7 +35,7 @@ so three repeats agree).
 python projects/cve_triage/eval_glimmer.py --backend hf --mode none --items hf://0sz/cvss-decision-nvd/eval/eval2000.jsonl --adapter 0sz/muse-glimmer-30b-cvss-decision-lora --limit 200 --out /tmp/cvss-eval
 ```
 
-One GPU; measured on an H200; about 3 minutes for its 200 items. Training: one B200, about 3.7 hours, with the recipe in `finetune.recipe`.
+One GPU; measured on an H200 from a clean checkout: 99 seconds for its 200 items with the weights already downloaded. Training: one B200, about 3.7 hours, with the recipe in `finetune.recipe`.
 
 ## What it builds on
 
