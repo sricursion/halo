@@ -198,6 +198,12 @@
     "exact": 0.3182
    },
    "note": "22 items (176 metric decisions): too few to separate per-metric means; scored through the transformers eval path"
+  },
+  "extension_v2026_12_13": {
+   "checked_ist": "2026-12-13 19:40 IST",
+   "source": "fkie-cad release v2026.12.13-010015 (decompressed sha256 6725f952460b182b6434baf6cc4fa045178ff11c7d19caab786d528717e1fde7) against v2026.12.12-010015, built with fresh.py",
+   "items": 0,
+   "note": "NVD added no Primary v3.1 vector to a CVE published from 2026-01-05 between the two releases (a weekend); the NVD API for 2026-12-12 19:00 to 2026-12-13 14:00 UTC also shows none. Nothing to score. fresh.py run on v2026.12.11 against v2026.12.12 gives the same 22 ids, descriptions and gold vectors as the recorded set."
   }
  }
 }
