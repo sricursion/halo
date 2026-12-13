@@ -37,6 +37,12 @@ python projects/cve_triage/eval_glimmer.py --backend hf --mode none --items hf:/
 
 One GPU; measured on an H200 from a clean checkout: about 2 minutes for its 200 items, with the weights already downloaded. Training uses the recipe in `finetune.recipe` on one B200.
 
+To score CVEs NIST adds vectors for later, build them from two releases of the fkie-cad NVD feed and pass the file to the same command with `--items fresh.jsonl`:
+
+```bash
+python projects/cve_triage/fresh.py --old <older CVE-2026.json.xz> --new <newer CVE-2026.json.xz> --train hf://0sz/cvss-decision-nvd/splits/train.jsonl --out fresh.jsonl
+```
+
 ## What it builds on
 
 nothing
