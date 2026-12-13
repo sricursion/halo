@@ -19,7 +19,13 @@ _VECTOR = re.compile(r"AV:([NALP])\s*/\s*AC:([LH])\s*/\s*PR:([NLH])\s*/\s*UI:([N
 
 
 def user_prompt(item: dict) -> str:
-    return f"CVE description:\n{item['desc']}"
+    """The description, then the filing CNA's own CVSS v3.1 vector and CWEs when an item carries them."""
+    text = f"CVE description:\n{item['desc']}"
+    if item.get("vendor_vector"):
+        text += f"\n\nCVSS v3.1 vector from the CNA that filed it: {item['vendor_vector']}"
+    if item.get("vendor_cwe"):
+        text += ("\n\n" if not item.get("vendor_vector") else "\n") + f"CWE from the CNA: {', '.join(item['vendor_cwe'])}"
+    return text
 
 
 def parse(text: str) -> tuple[str, ...] | None:

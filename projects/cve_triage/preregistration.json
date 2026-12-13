@@ -240,5 +240,32 @@
   "pick_rule": "run 8's final checkpoint replaces run 6r only if (1) it passes pick eligibility (general >= 0.867, MMLU-Pro alone >= 0.81, length ratio in [0.5, 1.5]) and (2) its mean per-metric accuracy on the holdout is higher than run 6r's on the same 1,000 items. Otherwise run 6r stays the submitted adapter.",
   "eval2000_caveat": "run 8 trains on 2026 pool CVEs from the same months as eval2000 (near-duplicates at cosine 0.8 removed), so for run 8 eval2000 is a same-period holdout, not a strictly later one. Both run 6r and run 8 results are reported. The fresh-after-freeze items remain a strictly later test for both.",
   "gates": "the four pre-registered gates are re-scored for run 8 on eval2000 and reported with this caveat"
+ },
+ "amendment_5": {
+  "added_ist": "2026-12-14 03:01 IST",
+  "state_when_added": "no run 8 or run 8V checkpoint has been scored. Run 6r's only new score is the holdout baseline (0.886 per metric, 0.510 exact).",
+  "run8v": {
+   "what": "run 8's 32,000 CVE rows and replay rows, with the filing CNA's own CVSS v3.1 vector and CWEs added to the prompt where the CNA gave them (source equal to the record's sourceIdentifier, NIST and ADP entries excluded), dropped on a seeded quarter of those rows",
+   "rows_file": "rows_run8v.jsonl",
+   "rows_sha256": "798f8074a2729698ed0362bfdaa08dd5e774566617ea09ec86cbbae070759d3d",
+   "composition": {
+    "cve_rows": 32000,
+    "with_fields": 18479,
+    "fields_dropped": 6234,
+    "no_cna_fields": 7287,
+    "eval2000_with_vector": 0.425,
+    "holdout_pool1000_with_vector": 0.412,
+    "fresh_after_freeze_with_vector": 0.636,
+    "backlog_30d_with_vector": 0.643,
+    "total_rows": 48012
+   },
+   "cna_map": "vendor_map_cna.json (fkie-cad v2026.12.11 feeds)",
+   "builder": "build_run8v_mix.py",
+   "prompt": "cvss.user_prompt appends the CNA vector and CWE lines only when an item carries them; items without them render exactly as before",
+   "recipe": "identical to run 8 (one B300 on Nebius instead of one B200 on Modal)"
+  },
+  "scoring": "run 8V is scored on the holdout twice: description-only items (holdout_pool1000.jsonl) and items with the CNA fields (holdout_pool1000_cna.jsonl); likewise on eval2000.",
+  "pick_rule": "1) Description-only submission: amendment_4's rule (run 8 vs run 6r on the description-only holdout). 2) Run 8V becomes the submitted adapter only if it passes pick eligibility and its description-only holdout score is at least the description-only winner's. 3) Results with the CNA fields are reported as a separate, labelled configuration, never mixed into the description-only headline.",
+  "general_check_note": "the 200-item MMLU-Pro gate has a standard error of about 2.7 points; it stays the pre-registered gate, and the margin is reported with that uncertainty."
  }
 }
