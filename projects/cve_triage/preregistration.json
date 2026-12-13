@@ -205,5 +205,40 @@
    "items": 0,
    "note": "NVD added no Primary v3.1 vector to a CVE published from 2026-01-05 between the two releases (a weekend); the NVD API for 2026-12-12 19:00 to 2026-12-13 14:00 UTC also shows none. Nothing to score. fresh.py run on v2026.12.11 against v2026.12.12 gives the same 22 ids, descriptions and gold vectors as the recorded set."
   }
+ },
+ "amendment_4": {
+  "added_ist": "2026-12-14 01:29 IST",
+  "state_when_added": "no run 8 checkpoint exists. The submitted adapter is run 6r step 1501 (eval2000 0.895 per metric, 0.5395 exact). Run 6r has been scored on the 1,000-item holdout below only as a baseline; no run 8 output has been seen.",
+  "why": "a review after the results found a 2025-to-2026 shift: run 6r scores 0.913 on dev (2025 Q4) and 0.894 on eval2000; about 1.1 points remain after reweighting dev to eval2000's mix of filing sources. Run 8 trains on the newest NIST-scored CVEs to follow NIST's current practice. The participant chose to retrain.",
+  "run8_rows": {
+   "file": "rows_run8.jsonl",
+   "sha256": "31e32474e18f75be32a88c031ea3344d72aaf6787e891156f707ba86333af188",
+   "composition": {
+    "cve_rows": 32000,
+    "replay_rows": 16012,
+    "total": 48012,
+    "holdout": 1000,
+    "pool_rest_after_eval_dedup": 10775,
+    "candidates_scanned": 36000,
+    "oldest": "2024-08-31",
+    "newest": "2026-12-09",
+    "by_source": {
+     "train": 19748,
+     "dev": 2678,
+     "pool": 9574
+    }
+   },
+   "selection": "the newest 32,000 NIST-scored CVEs available before the headline eval: train split from 2024-08-31, all of dev, and the eval pool minus eval2000. Any candidate with word-gram cosine >= 0.8 to an eval2000 item or a holdout item is dropped. Each CVE appears once (no 2025 doubling). The 16,012 replay rows are run 6's, unchanged.",
+   "builder": "build_run8_mix.py (PYTHONHASHSEED=0)"
+  },
+  "holdout": {
+   "file": "holdout_pool1000.jsonl",
+   "sha256": "cbd33f0c6237b68a58ba69761d976bc9c38d9cd2c99bab81cd26419d0db27590",
+   "rule": "1,000 eval-pool CVEs (seed 0 shuffle) that are not in eval2000, are below cosine 0.8 to every eval2000 item, and are kept out of training. Used for the pick and any bias fit, since dev is now in training."
+  },
+  "run8_recipe": "identical to run 6r: LoRA r64 alpha 128 on all attention and MLP projections, lr 1e-4 cosine, warmup 5%, 1 epoch, batch 2 x accumulation 16, max_length 9216, seed 0, save every 250 steps, one B200",
+  "pick_rule": "run 8's final checkpoint replaces run 6r only if (1) it passes pick eligibility (general >= 0.867, MMLU-Pro alone >= 0.81, length ratio in [0.5, 1.5]) and (2) its mean per-metric accuracy on the holdout is higher than run 6r's on the same 1,000 items. Otherwise run 6r stays the submitted adapter.",
+  "eval2000_caveat": "run 8 trains on 2026 pool CVEs from the same months as eval2000 (near-duplicates at cosine 0.8 removed), so for run 8 eval2000 is a same-period holdout, not a strictly later one. Both run 6r and run 8 results are reported. The fresh-after-freeze items remain a strictly later test for both.",
+  "gates": "the four pre-registered gates are re-scored for run 8 on eval2000 and reported with this caveat"
  }
 }
