@@ -38,7 +38,7 @@ def fit_temperatures(items: dict, rows: list[dict]) -> dict:
     temps = {}
     for k, comp in enumerate(COMPONENTS):
         best = (float("inf"), 1.0)
-        for t in [0.5 + 0.05 * i for i in range(51)]:
+        for t in [0.5 + 0.05 * i for i in range(111)]:
             ll, n = 0.0, 0
             for r in rows:
                 p = _probs(r, comp, t)

@@ -25,12 +25,13 @@ OPENAI_COMPATIBLE = {
     "meta": ("https://api.meta.ai/v1", "META_API_KEY"),
     "nebius": ("https://api.tokenfactory.nebius.com/v1", "NEBIUS_API_KEY"),
     "baseten": ("https://inference.baseten.co/v1", "BASETEN_API_KEY"),
+    "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
 }
 
 
-def _openai_compatible(platform: str, model: str, prompt: str, reasoning: str) -> tuple[str, dict]:
+def _openai_compatible(platform: str, model: str, prompt: str, reasoning: str, max_tokens: int = 8192) -> tuple[str, dict]:
     base, key = OPENAI_COMPATIBLE[platform]
-    body = {"model": model, "max_tokens": 8192, "messages": [{"role": "system", "content": SYSTEM},
+    body = {"model": model, "max_tokens": max_tokens, "messages": [{"role": "system", "content": SYSTEM},
                                                              {"role": "user", "content": prompt}]}
     if reasoning:
         body["reasoning_effort"] = reasoning
@@ -71,20 +72,22 @@ def main() -> None:
     p.add_argument("--items", required=True)
     p.add_argument("--model", required=True, help="platform:model, platform in mistral, meta, anthropic")
     p.add_argument("--reasoning_effort", default="")
+    p.add_argument("--max_tokens", type=int, default=8192)
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--out", required=True)
     args = p.parse_args()
     platform, model = args.model.split(":", 1)
     items = [json.loads(l) for l in Path(args.items).read_text(encoding="utf-8").splitlines() if l.strip()]
     out = Path(args.out)
-    done = {json.loads(l)["id"] for l in out.read_text(encoding="utf-8").splitlines() if l.strip()} if out.exists() else set()
+    done = {json.loads(l)["id"] for l in out.read_text(encoding="utf-8").splitlines() if l.strip() and json.loads(l).get("ok")} \
+        if out.exists() else set()
     client = anthropic.Anthropic(max_retries=6) if platform == "anthropic" else None
     lock = threading.Lock()
 
     def one(item):
         try:
             text, usage = (_anthropic(client, model, user_prompt(item)) if client
-                           else _openai_compatible(platform, model, user_prompt(item), args.reasoning_effort))
+                           else _openai_compatible(platform, model, user_prompt(item), args.reasoning_effort, args.max_tokens))
         except Exception as e:  # recorded and left for a rerun; one failure must not stop the batch
             return {"id": item["id"], "ok": False, "error": type(e).__name__}
         pred = parse(text)
