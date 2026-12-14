@@ -266,6 +266,52 @@
   },
   "scoring": "run 8V is scored on the holdout twice: description-only items (holdout_pool1000.jsonl) and items with the CNA fields (holdout_pool1000_cna.jsonl); likewise on eval2000.",
   "pick_rule": "1) Description-only submission: amendment_4's rule (run 8 vs run 6r on the description-only holdout). 2) Run 8V becomes the submitted adapter only if it passes pick eligibility and its description-only holdout score is at least the description-only winner's. 3) Results with the CNA fields are reported as a separate, labelled configuration, never mixed into the description-only headline.",
-  "general_check_note": "the 200-item MMLU-Pro gate has a standard error of about 2.7 points; it stays the pre-registered gate, and the margin is reported with that uncertainty."
+  "general_check_note": "the 200-item MMLU-Pro gate has a standard error of about 2.7 points; it stays the pre-registered gate, and the margin is reported with that uncertainty.",
+  "outcome": "not run: the participant stopped the Nebius run 8V machine during the base-model download (Dec 14 03:05 IST); no run 8V checkpoint exists"
+ },
+ "results_run8": {
+  "added_ist": "2026-12-14 06:19 IST",
+  "holdout_1000": {
+   "run8": {
+    "per_metric": 0.8912,
+    "exact": 0.527
+   },
+   "run6r": {
+    "per_metric": 0.886,
+    "exact": 0.51
+   }
+  },
+  "eligibility": {
+   "general": 0.886,
+   "mmlu200": 0.83,
+   "length_ratio": 1.058,
+   "eligible": true
+  },
+  "pick": "run 8 step 1501 replaces run 6r step 1501 (amendment_4: eligible and higher on the holdout)",
+  "eval2000": {
+   "hf_eval_command": {
+    "per_metric": 0.9022,
+    "exact": 0.5625,
+    "exact_count": 1125
+   },
+   "vllm": {
+    "per_metric": 0.9028,
+    "exact": 0.5635,
+    "exact_count": 1127
+   },
+   "identical_vectors_hf_vs_vllm": 0.9725,
+   "caveat": "same-period holdout for run 8 (it trains on 2026 pool CVEs from the same months, near-duplicates at cosine 0.8 removed)"
+  },
+  "gates_on_vllm": {
+   "1": "pass (0.903, 0.564)",
+   "2": "pass (+0.077 over base at high effort, 0.826)",
+   "3": "exact pass (0.564 vs 0.426); log loss fail (0.398 vs 0.366); exploratory temperatures fitted on the holdout give 0.278",
+   "4": "pass (general 0.886 vs base 0.887)"
+  },
+  "low_overlap": "1,344 eval CVEs below cosine 0.6 to run 8's training descriptions: run 8 0.898, run 6r 0.894, word-gram 0.861, base 0.836",
+  "fresh_after_freeze_22": {
+   "per_metric": 0.847,
+   "exact": 9
+  }
  }
 }
