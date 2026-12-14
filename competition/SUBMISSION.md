@@ -46,7 +46,7 @@ python projects/cve_triage/fresh.py --old <older CVE-2026.json.xz> --new <newer 
 
 ## What it builds on
 
-nothing
+Data only: NVD CVE records and NIST vectors from fkie-cad/nvd-json-data-feeds (release v2026.12.12-010015); GSM8K, ARC and UltraChat 200k prompts for replay; GSM8K and MMLU-Pro for the general check.
 
 ## Limits
 

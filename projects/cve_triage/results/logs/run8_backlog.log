@@ -1,0 +1,18 @@
+Note that running a local entrypoint in detached mode only keeps the last triggered Modal function alive after the parent process has been killed or disconnected.
+✓ Initialized. View run at 
+https://modal.com/apps/sriraj-z/main/ap-rn7S8TlVB9YKe0DBW2jLz0
+✓ Created objects.
+├── ✓ Uploaded Z:\pr\halo-wc\build\modal_cve.py
+├── ✓ Uploaded 
+│   Z:\pr\halo-wc\halo-private\jinja-templates\muse-glimmer\muse-glimmer-reason
+│   ing-effort.jinja
+├── ✓ Uploaded Z:\pr\halo-wc\halo-private\projects\cve_triage
+└── ✓ Created Function serve_and_score.
+vllm healthy after 430 s
+seed 0: {"mean_component": 0.6099, "exact": 0.0001, "per_component": {"AV": 0.719, "AC": 0.968, "PR": 0.456, "UI": 0.791, "S": 0.861, "C": 0.307, "I": 0.384, "A": 0.393}, "unparsed": 0, "seconds": 479}
+{"model": "meta-models/Muse-Glimmer-30B", "adapter": null, "backend": "vllm", "served_name": "tuned", "mode": "none", "items": 20147, "per_seed": {"0": {"mean_component": 0.6099, "exact": 0.0001, "per_component": {"AV": 0.719, "AC": 0.968, "PR": 0.456, "UI": 0.791, "S": 0.861, "C": 0.307, "I": 0.384, "A": 0.393}, "unparsed": 0, "seconds": 479}}}
+RUN_RESULT backlog-30d-run8 {"0": {"mean_component": 0.6099, "exact": 0.0001, "per_component": {"AV": 0.719, "AC": 0.968, "PR": 0.456, "UI": 0.791, "S": 0.861, "C": 0.307, "I": 0.384, "A": 0.393}, "unparsed": 0, "seconds": 479}}
+CVE_RESULT {"backlog-30d-run8": {"model": "meta-models/Muse-Glimmer-30B", "adapter": null, "backend": "vllm", "served_name": "tuned", "mode": "none", "items": 20147, "per_seed": {"0": {"mean_component": 0.6099, "exact": 0.0001, "per_component": {"AV": 0.719, "AC": 0.968, "PR": 0.456, "UI": 0.791, "S": 0.861, "C": 0.307, "I": 0.384, "A": 0.393}, "unparsed": 0, "seconds": 479}}}}
+Runner terminated.
+✓ App completed. View run at 
+https://modal.com/apps/sriraj-z/main/ap-rn7S8TlVB9YKe0DBW2jLz0

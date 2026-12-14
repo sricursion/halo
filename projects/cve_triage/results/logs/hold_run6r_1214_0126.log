@@ -1,0 +1,18 @@
+Note that running a local entrypoint in detached mode only keeps the last triggered Modal function alive after the parent process has been killed or disconnected.
+✓ Initialized. View run at 
+https://modal.com/apps/sriraj-z/main/ap-e2spjwWVsf90NntL4tbSr0
+✓ Created objects.
+├── ✓ Uploaded Z:\pr\halo-wc\build\modal_cve.py
+├── ✓ Uploaded 
+│   Z:\pr\halo-wc\halo-private\jinja-templates\muse-glimmer\muse-glimmer-reason
+│   ing-effort.jinja
+├── ✓ Uploaded Z:\pr\halo-wc\halo-private\projects\cve_triage
+└── ✓ Created Function serve_and_score.
+vllm healthy after 260 s
+seed 0: {"mean_component": 0.886, "exact": 0.51, "per_component": {"AV": 0.931, "AC": 0.942, "PR": 0.826, "UI": 0.92, "S": 0.945, "C": 0.836, "I": 0.843, "A": 0.845}, "unparsed": 0, "seconds": 30}
+{"model": "meta-models/Muse-Glimmer-30B", "adapter": null, "backend": "vllm", "served_name": "tuned", "mode": "none", "items": 1000, "per_seed": {"0": {"mean_component": 0.886, "exact": 0.51, "per_component": {"AV": 0.931, "AC": 0.942, "PR": 0.826, "UI": 0.92, "S": 0.945, "C": 0.836, "I": 0.843, "A": 0.845}, "unparsed": 0, "seconds": 30}}}
+RUN_RESULT hold-cve-run6r-c1501-none {"0": {"mean_component": 0.886, "exact": 0.51, "per_component": {"AV": 0.931, "AC": 0.942, "PR": 0.826, "UI": 0.92, "S": 0.945, "C": 0.836, "I": 0.843, "A": 0.845}, "unparsed": 0, "seconds": 30}}
+CVE_RESULT {"hold-cve-run6r-c1501-none": {"model": "meta-models/Muse-Glimmer-30B", "adapter": null, "backend": "vllm", "served_name": "tuned", "mode": "none", "items": 1000, "per_seed": {"0": {"mean_component": 0.886, "exact": 0.51, "per_component": {"AV": 0.931, "AC": 0.942, "PR": 0.826, "UI": 0.92, "S": 0.945, "C": 0.836, "I": 0.843, "A": 0.845}, "unparsed": 0, "seconds": 30}}}}
+Runner terminated.
+✓ App completed. View run at 
+https://modal.com/apps/sriraj-z/main/ap-e2spjwWVsf90NntL4tbSr0
