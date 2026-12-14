@@ -15,19 +15,20 @@ update this file in the same commit as the manifest, and state no number here th
 
 ## What changed and why
 
-Muse Glimmer 30B, LoRA-tuned with Halo's SFT on one B200, becomes a fast CVSS decision model: given a CVE description it writes the CVSS v3.1 base vector at once, with no reasoning text, and its token probabilities give a confidence for each of the eight metrics. NIST's analysts score CVEs by conventions the description does not state, and since April 2026 they score only prioritised ones; frontier models know the CVSS spec but not those conventions. The model learns them from NIST's own vectors on CVEs from 2022 to September 2025, and is scored only on CVEs published after its knowledge cutoff. Replay of the base model's own reasoned answers keeps its general reasoning intact. The code is in `projects/cve_triage/` and the recipe in `examples/sft/muse_glimmer/muse-glimmer-30b-cvss-decision-lora.yaml`.
+Muse Glimmer 30B, LoRA-tuned with Halo's SFT on one B200, becomes a fast CVSS decision model: given a CVE description it writes the CVSS v3.1 base vector at once, with no reasoning text, and its token probabilities give a confidence for each of the eight metrics. NIST's analysts score CVEs by conventions the description does not state, and since April 2026 they score only prioritised ones; frontier models know the CVSS spec but not those conventions. The model learns them from NIST's own vectors on the newest 32,000 NIST-scored CVEs (August 2024 to December 2026, leaving out the eval set, a 1,000-CVE holdout and their near-duplicates), and is scored only on CVEs published after the base model's knowledge cutoff. This adapter is run 8: it replaced the first submission (run 6r, trained on CVEs up to September 2025) under a pre-registered amendment, after scoring higher on the holdout (0.891 vs 0.886) and passing the same general-ability checks. Replay of the base model's own reasoned answers keeps its general reasoning intact. The code is in `projects/cve_triage/` and the recipe in `examples/sft/muse_glimmer/muse-glimmer-30b-cvss-decision-lora.yaml`.
 
 ## Result
 
 Mean accuracy over the eight CVSS v3.1 base metrics, answering with no reasoning, on 2,000 NVD-scored CVEs published
-after the base model's knowledge cutoff (near-duplicates of training removed): 0.8397 for Muse Glimmer 30B, 0.895 with
+after the base model's knowledge cutoff (near-duplicates of training removed): 0.8397 for Muse Glimmer 30B, 0.902 with
 the adapter. One H200, the transformers eval path on Halo's training image, greedy decoding, seeds 0, 1 and 2 (identical,
 so three repeats agree).
 
-- Exact-vector accuracy: 0.328 to 0.5395.
-- Per-metric accuracy on the 1,659 eval items least similar to training (vLLM): 0.8349 to 0.8907.
-- General check (GSM8K + MMLU-Pro) at high effort: 0.887 to 0.882.
-- Pre-registered gate 3 (beat the word-gram baseline on log loss) failed on raw probabilities: 0.424 vs 0.366.
+- Exact-vector accuracy: 0.328 to 0.5625.
+- Run 8 also trained on other 2026 CVEs, so the eval set shares months with its training data (near-duplicates at cosine 0.8 removed).
+- Per-metric accuracy on the 1,344 eval items least similar to the adapter's training descriptions: 0.8357 to 0.8976.
+- General check (GSM8K + MMLU-Pro) at high effort: 0.887 to 0.886.
+- Pre-registered gate 3 (beat the word-gram baseline on log loss) failed on raw probabilities: 0.398 vs 0.366.
 
 ## How to reproduce
 

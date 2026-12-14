@@ -72,15 +72,15 @@ result:
   metric: "mean accuracy over the 8 CVSS v3.1 base metrics, answering with no reasoning"        # what you measured, for example "tokens per second per GPU" or "task success"
   unit: "fraction of metrics correct"
   baseline: 0.8397    # headline number WITHOUT your change (base commit, or the base model)
-  value: 0.895       # the same WITH it
+  value: 0.902       # the same WITH it
   repeats: 3         # how many times you measured each side. At least 3.
   seed: 0
-  conditions: "eval2000: 2,000 NVD-scored CVEs published from 2026-01-05, after the base model's knowledge cutoff, near-duplicates of training removed; gold is NIST's own vector. eval_command as written (transformers backend, Halo training image, one H200); greedy decoding with the reasoning channel skipped, so the three seeds give identical results (seeds 0, 1, 2). Exact-vector accuracy 0.328 -> 0.5395. Base model at high reasoning effort scores 0.826 (vLLM)."
+  conditions: "eval2000: 2,000 NVD-scored CVEs published from 2026-01-05, after the base model's knowledge cutoff, near-duplicates of training removed; gold is NIST's own vector. eval_command as written (transformers backend, Halo training image, one H200); greedy decoding with the reasoning channel skipped, so the three seeds give identical results (seeds 0, 1, 2). Exact-vector accuracy 0.328 -> 0.5625. Base model at high reasoning effort scores 0.826 (vLLM). The adapter is run 8, trained on the newest 32,000 NIST-scored CVEs (Aug 2024 to Dec 2026) minus eval2000, a 1,000-CVE holdout and their cosine >= 0.8 neighbours, so eval2000 shares months with its training data."
   # Every point you measured, slowdowns included, and every point your category requires. A submission that
   # leaves one out isn't judged. For SFT step time the required points are sequence lengths 1k, 2k, 4k, 8k,
   # 16k and 32k, each at batch size 1 and at the largest batch that fits. Long-context work also needs 64k
   # and 128k.
-  points: [{label: "per-metric accuracy, eval2000", baseline: 0.8397, value: 0.895}, {label: "exact-vector accuracy, eval2000", baseline: 0.328, value: 0.5395}, {label: "per-metric accuracy, 1,659 low-overlap eval items (vLLM)", baseline: 0.8349, value: 0.8907}, {label: "general check (GSM8K + MMLU-Pro) at high effort", baseline: 0.887, value: 0.882}, {label: "per-metric accuracy, 22 CVEs NVD scored after the data snapshot (pre-registered)", baseline: 0.8239, value: 0.8239}]
+  points: [{label: "per-metric accuracy, eval2000", baseline: 0.8397, value: 0.902}, {label: "exact-vector accuracy, eval2000", baseline: 0.328, value: 0.5625}, {label: "per-metric accuracy, 1,344 eval items below cosine 0.6 to the adapter training descriptions", baseline: 0.8357, value: 0.8976}, {label: "general check (GSM8K + MMLU-Pro) at high effort", baseline: 0.887, value: 0.886}, {label: "per-metric accuracy, 22 CVEs NVD scored after the data snapshot (pre-registered)", baseline: 0.8239, value: 0.8466}]
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
